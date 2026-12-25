@@ -28,11 +28,21 @@ export const POLY = {
   // 쌍꺼풀 선과 눈가의 잔선. 눈을 감으면 함께 사라져야 하므로 눈으로 뗀다(머리카락으로 읽힌 화소는 그대로 둔다).
   crease: [
     [[584, 200], [587, 192], [606, 184], [612, 187], [612, 198], [596, 211], [589, 211]],
-    [[490, 213], [518, 212], [538, 218], [547, 224], [547, 230], [536, 229], [516, 222], [492, 221]],
+    [[490, 213], [518, 212], [530, 216], [530, 223], [516, 222], [492, 221]],
     [[472, 217], [486, 217], [486, 230], [472, 230]],
     [[587, 219], [596, 219], [596, 228], [587, 228]],
     [[489, 264], [495, 264], [495, 272], [489, 272]],
   ],
+  // 앞머리 가닥의 짙은 끝. 가늘어서 머리카락으로 읽히지 않는데, 눈이나 얼굴에 넣으면 표정이 바뀔 때 가닥에서 떨어져 보인다.
+  tip: [
+    [[530, 216], [548, 222], [548, 231], [536, 230], [530, 224]],
+  ],
+  // 눈썹: 이마 위와 앞머리 위에 걸쳐 그려진 선. line 은 선의 가운데, dir 은 그 자리 앞머리의 결 방향이다.
+  // 머리카락에 비친 부분까지 한 레이어로 떼어야 눈썹이 움직일 때 끊어지지 않는다.
+  brow: {
+    L: { line: [[461, 202], [466, 198.5], [472, 195], [476, 191.5], [483, 189.5], [488, 186.5], [494, 184.5], [500, 183], [505, 181.5]], dir: [0.05, 1] },
+    R: { line: [[571.5, 169.5], [575, 168], [579, 166.8], [583, 165.8], [587, 164], [591, 162.5], [600, 162], [610, 162], [618, 163], [624, 164], [628, 165]], dir: [0.55, 0.83] },
+  },
   // 속눈썹의 끝이 머리카락 위에 덮여 그려진 자리. 눈을 감으면 이 자리에는 머리카락이 보여야 한다.
   hairSide: [
     [[614, 186], [627, 192], [642, 199], [650, 205], [654, 212], [654, 216], [672, 216], [672, 178], [614, 178]],
@@ -208,6 +218,11 @@ export function cut(image, lid) {
   // 그 안에 섬처럼 남는 밝은 점(눈가의 반사광)은 메워서 함께 뗀다.
   const rim = upperOf(core, and(dilate(core, 2), not(hair)));
   const eyeOnly = and(and(erode(dilate(rim, 3), 3), not(hair)), A);
+  const lumAt = (i) => 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+  // 앞머리 가닥의 끝은 눈에 넣지 않는다(아래에서 머리카락으로 돌린다).
+  const tipMask = polyMask(POLY.tip);
+  for (let i = 0; i < N; i += 1) tipMask[i] = tipMask[i] && A[i] && lumAt(i) < 226 ? 1 : 0;
+  for (let i = 0; i < N; i += 1) if (tipMask[i]) eyeOnly[i] = 0;
   // 속눈썹과 머리카락 사이에 낀 밝은 틈도 눈과 함께 뗀다. 머리카락 쪽에 남으면 눈을 감았을 때 흰 점으로 보인다.
   const sidePoly = polyMask(POLY.hairSide);
   const nearCore = dilate(core, 3);
@@ -221,7 +236,88 @@ export function cut(image, lid) {
   let face = and(and(and(polyMask(POLY.face), not(hair)), not(orn)), A);
   face = components(upperOf(face, eyeOnly), 'biggest');
   const earrings = and(polyMask(POLY.earrings), A);
-  face = and(face, not(earrings));
+  face = and(and(face, not(earrings)), not(tipMask));
+
+  // 3-1. 눈썹. 선 둘레의 띠에서, 눈썹이 없었다면 보였을 색을 먼저 짐작한다: 앞머리의 결을 따라 띠의 위아래 바깥 색을 이어 붙인다.
+  // 결을 따라 잇기 때문에 눈썹과 엇갈리는 가닥의 윤곽선이 끊기지 않는다.
+  // 눈썹 레이어에는 그 색과 원화의 차이만 반투명하게 담는다. 짐작한 색 위에 눈썹을 겹치면 원화와 같아진다.
+  const browFill = new Float32Array(N * 3);
+  const browZone = new Uint8Array(N);
+  const sampleAt = (x, y) => {
+    const fx = Math.min(W - 1.001, Math.max(0, x - 0.5));
+    const fy = Math.min(H - 1.001, Math.max(0, y - 0.5));
+    const x0 = Math.floor(fx), y0 = Math.floor(fy);
+    const tx = fx - x0, ty = fy - y0;
+    const out = [0, 0, 0];
+    for (const [j, w] of [[y0 * W + x0, (1 - tx) * (1 - ty)], [y0 * W + x0 + 1, tx * (1 - ty)], [(y0 + 1) * W + x0, (1 - tx) * ty], [(y0 + 1) * W + x0 + 1, tx * ty]]) {
+      for (let c = 0; c < 3; c += 1) out[c] += data[j * 4 + c] * w;
+    }
+    return out;
+  };
+  const browOf = ({ line, dir }) => {
+    const zone = new Uint8Array(N);
+    for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+      const px = x + CROP.x + 0.5, py = y + CROP.y + 0.5;
+      let best = 1e9;
+      for (let k = 0; k < line.length - 1; k += 1) {
+        const [ax, ay] = line[k];
+        const [bx, by] = line[k + 1];
+        const t = Math.min(1, Math.max(0, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+        best = Math.min(best, Math.hypot(px - ax - (bx - ax) * t, py - ay - (by - ay) * t));
+      }
+      const i = y * W + x;
+      if (best <= 4.2 && A[i] && !orn[i] && !eyeOnly[i]) zone[i] = 1;
+    }
+    const len = Math.hypot(dir[0], dir[1]);
+    const d = [dir[0] / len, dir[1] / len];
+    const reach = (x, y, sign) => {
+      let t = 0;
+      while (t < 16) {
+        t += 0.5;
+        const xx = Math.floor(x + 0.5 + d[0] * t * sign), yy = Math.floor(y + 0.5 + d[1] * t * sign);
+        if (xx < 0 || yy < 0 || xx >= W || yy >= H || !zone[yy * W + xx]) break;
+      }
+      return t + 0.6;
+    };
+    const own = new ImageData(W, H);
+    for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+      const i = y * W + x;
+      if (!zone[i]) continue;
+      browZone[i] = 1;
+      const ta = reach(x, y, 1), tb = reach(x, y, -1);
+      const ca = sampleAt(x + 0.5 + d[0] * ta, y + 0.5 + d[1] * ta);
+      const cb = sampleAt(x + 0.5 - d[0] * tb, y + 0.5 - d[1] * tb);
+      // 원화를 그대로 되살리는 데 필요한 가장 작은 불투명도를 구하고, 먹이 너무 검어지지 않게 조금 올린다.
+      let need = 0;
+      const f = [0, 0, 0];
+      for (let c = 0; c < 3; c += 1) f[c] = (ca[c] * tb + cb[c] * ta) / (ta + tb);
+      // 눈썹의 먹은 밑의 색보다 어둡다. 원화가 짐작한 색보다 밝은 곳은 짐작이 틀린 곳이므로(살이 머리카락 사이로 보이는 자리) 원화를 그대로 둔다.
+      if (0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2] > 0.299 * f[0] + 0.587 * f[1] + 0.114 * f[2] - 3) {
+        for (let c = 0; c < 3; c += 1) browFill[i * 3 + c] = data[i * 4 + c];
+        continue;
+      }
+      for (let c = 0; c < 3; c += 1) {
+        browFill[i * 3 + c] = f[c];
+        const o = data[i * 4 + c];
+        need = Math.max(need, o < f[c] ? (f[c] - o) / Math.max(1, f[c]) : (o - f[c]) / Math.max(1, 255 - f[c]));
+      }
+      if (need < 0.03) continue;
+      const a = Math.min(1, need * 1.6 + 0.02);
+      for (let c = 0; c < 3; c += 1) own.data[i * 4 + c] = Math.min(255, Math.max(0, (data[i * 4 + c] - f[c] * (1 - a)) / a));
+      own.data[i * 4 + 3] = Math.round(a * alpha[i]);
+    }
+    return own;
+  };
+  const browL = browOf(POLY.brow.L);
+  const browR = browOf(POLY.brow.R);
+  // 눈썹 밑에 깔리는 레이어의 그 자리를 짐작한 색으로 바꾼다.
+  const underBrow = (out, mask) => {
+    for (let i = 0; i < N; i += 1) {
+      if (!browZone[i] || !mask[i]) continue;
+      for (let c = 0; c < 3; c += 1) out.data[i * 4 + c] = browFill[i * 3 + c];
+    }
+    return out;
+  };
   const skin = and(face, not(eyeOnly));
   let body = and(and(and(and(polyMask(POLY.body), not(hair)), not(face)), not(orn)), A);
   body = and(components(body, 60), not(earrings));
@@ -389,12 +485,14 @@ export function cut(image, lid) {
     body: layer(body, upper(hairAll, face, orn), 28, { extra: patch }),
     under: layer(hairAll, face, 12),
     // 앞머리 밑의 얼굴은 살색으로만 메운다(속눈썹이나 윤곽선의 어두운 색이 번지지 않게).
-    face: paintHairSide(layer(skin, upper(hairAll, orn), 20, { extra: eyeOnly, seed: (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b > 196 && b - g < 16, smooth: 260 })),
+    face: underBrow(paintHairSide(layer(skin, upper(hairAll, orn), 20, { extra: eyeOnly, seed: (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b > 196 && b - g < 16, smooth: 260 })), skin),
     eyeL: layer(eyeOnly.map((v, i) => (v && i % W < HEAD.mid[0] ? 1 : 0)), new Uint8Array(N), 0),
     eyeR: layer(eyeOnly.map((v, i) => (v && i % W >= HEAD.mid[0] ? 1 : 0)), new Uint8Array(N), 0),
     shutL: closedEye(HEAD.eyeL, 1),
     shutR: closedEye(HEAD.eyeR, -1),
-    hair: soften(layer(hairAll, orn, 12, { extra: hairEdge }), hairAll),
+    hair: underBrow(soften(layer(hairAll, orn, 12, { extra: hairEdge }), hairAll), hairAll),
+    browL,
+    browR,
     orn: layer(orn, new Uint8Array(N), 0),
   };
 
@@ -410,7 +508,7 @@ export function cut(image, lid) {
     for (let c = 0; c < 3; c += 1) mask.data[i * 4 + c] = cls ? data[i * 4 + c] * 0.45 + t[c] * 0.55 : 0;
     mask.data[i * 4 + 3] = cls ? 255 : 0;
     let col = [255, 255, 255];
-    for (const name of ['body', 'under', 'face', 'eyeL', 'eyeR', 'hair', 'orn']) {
+    for (const name of ['body', 'under', 'face', 'eyeL', 'eyeR', 'hair', 'browL', 'browR', 'orn']) {
       const d = layers[name].data;
       const a = d[i * 4 + 3] / 255;
       col = [col[0] * (1 - a) + d[i * 4] * a, col[1] * (1 - a) + d[i * 4 + 1] * a, col[2] * (1 - a) + d[i * 4 + 2] * a];
@@ -433,14 +531,14 @@ export function cut(image, lid) {
   const eyeMask = new ImageData(W, H);
   for (let i = 0; i < N; i += 1) {
     let col = [255, 255, 255];
-    for (const name of ['body', 'under', 'face', 'shutL', 'shutR', 'hair', 'orn']) {
+    for (const name of ['body', 'under', 'face', 'shutL', 'shutR', 'hair', 'orn']) { // 눈썹을 뺀 그림(눈썹 밑이 어떻게 메워졌는지 본다)
       const d = layers[name].data;
       const a = d[i * 4 + 3] / 255;
       col = [col[0] * (1 - a) + d[i * 4] * a, col[1] * (1 - a) + d[i * 4 + 1] * a, col[2] * (1 - a) + d[i * 4 + 2] * a];
     }
     for (let c = 0; c < 3; c += 1) {
       closed.data[i * 4 + c] = col[c];
-      eyeMask.data[i * 4 + c] = eyeOnly[i] ? data[i * 4 + c] * 0.5 + (c === 1 ? 128 : 0) : hairAll[i] ? data[i * 4 + c] * 0.6 + (c === 2 ? 100 : 0) : data[i * 4 + c];
+      eyeMask.data[i * 4 + c] = browZone[i] ? data[i * 4 + c] * 0.4 + (c === 0 ? 150 : 0) : eyeOnly[i] ? data[i * 4 + c] * 0.5 + (c === 1 ? 128 : 0) : hairAll[i] ? data[i * 4 + c] * 0.6 + (c === 2 ? 100 : 0) : data[i * 4 + c];
     }
     closed.data[i * 4 + 3] = eyeMask.data[i * 4 + 3] = 255;
   }

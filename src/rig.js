@@ -14,6 +14,9 @@ export const LAYERS = [
   { name: 'shutL', step: 4 },
   { name: 'shutR', step: 4 },
   { name: 'hair', step: 8 },
+  // 눈썹. 이마 위와 앞머리 위에 걸쳐 있어서 머리카락보다 위에 그린다.
+  { name: 'browL', step: 3 },
+  { name: 'browR', step: 3 },
   { name: 'orn', step: 6 },
 ];
 
@@ -139,15 +142,10 @@ function mouth(px, py, open, form, wide) {
   return [MOUTH[0] + nu * EX[0] + nv * EY[0], MOUTH[1] + nu * EX[1] + nv * EY[1]];
 }
 
-// 눈썹(앞머리 밑으로 조금 보인다): 위아래로 움직이고 기운다.
+// 눈썹: 통째로 위아래로 움직이고 기운다. u 는 눈 가운데에서 잰 가로 자리.
 function brow(px, py, c, lift, tilt) {
-  const dx = px - c[0];
-  const dy = py - c[1];
-  const u = dx * EX[0] + dy * EX[1];
-  const v = dx * EY[0] + dy * EY[1];
-  if (Math.abs(u) > 50 || v > -34 || v < -84) return 0;
-  const w = (1 - smooth(34, 50, Math.abs(u))) * smooth(-84, -70, v) * (1 - smooth(-48, -34, v));
-  return (-lift * 4 + tilt * (u / 34) * 4) * w;
+  const u = (px - c[0]) * EX[0] + (py - c[1]) * EX[1];
+  return -lift * 4 + tilt * (u / 34) * 4;
 }
 
 // 레이어의 불투명도. 눈을 감으면 뜬 눈이 눌리면서 사라지고 감은 눈 그림이 나타난다.
@@ -169,6 +167,7 @@ export function deform(kind, rest, stat, out, p) {
   const eyeL = kind === 'eyeL';
   const eyeR = kind === 'eyeR';
   const shut = kind === 'shutL' ? EYE_L : kind === 'shutR' ? EYE_R : null;
+  const browEye = kind === 'browL' ? EYE_L : kind === 'browR' ? EYE_R : null;
   const cos = Math.cos(p.az * ROLL);
   const sin = Math.sin(p.az * ROLL);
   const eyesMoving = p.eyeL !== 1 || p.eyeR !== 1 || p.arc !== 0 || p.lidTilt !== 0 || p.gx !== 0 || p.gy !== 0 || p.wide !== 0;
@@ -198,11 +197,11 @@ export function deform(kind, rest, stat, out, p) {
         const m = mouth(x, y, p.mouthOpen, p.mouthForm, p.mouthWide);
         if (m) [x, y] = m;
       }
-      if (browMoving) {
-        const d = brow(rest[i * 2], rest[i * 2 + 1], EYE_L, p.browLift, -p.browTilt) + brow(rest[i * 2], rest[i * 2 + 1], EYE_R, p.browLift, p.browTilt);
-        x += d * EY[0];
-        y += d * EY[1];
-      }
+    }
+    if (browEye && browMoving) {
+      const d = brow(x, y, browEye, p.browLift, kind === 'browL' ? -p.browTilt : p.browTilt);
+      x += d * EY[0];
+      y += d * EY[1];
     }
 
     // 머리카락과 리본의 흔들림: 좌우 묶음이 따로 움직이고, 끝은 한 박자 늦게 따라온다.
