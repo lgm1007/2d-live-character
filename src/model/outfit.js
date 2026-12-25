@@ -383,11 +383,12 @@ function buildBackBow(parts) {
 function buildHairOrnament(parts) {
   const HEAD = [B.head, 1];
   // 원화의 자리: 귀 위쪽 옆머리. 그림을 입힌 머리카락 면보다 바깥에 둔다.
-  // 새 시트의 자리: 귀 위쪽 옆머리. 정면과 옆 모두에서 꽃이 보이도록 앞과 옆의 사이를 향하게 한다.
-  const a = 68 * DEG;
-  const base = headSurface(a, 0.8, 0.05);
-  const hn = headNormal(a, 0.8);
-  const face = normalize([hn[0] * 0.5 + 0.14, hn[1] * 0.4 + 0.08, hn[2] * 0.5 + 0.62]);
+  // 새 시트의 자리: 귀 바로 뒤 위쪽. 옆에서는 리본 끈이 귀 뒤로 내려오고, 정면에서는 머리 윤곽 밖으로 보인다.
+  // 꽃은 정면과 옆 모두에서 보이도록 앞과 옆의 사이를 향하게 한다.
+  const a = 98 * DEG;
+  const base = headSurface(a, 0.82, 0.052);
+  const hn = headNormal(a, 0.82);
+  const face = normalize([hn[0] * 0.7, hn[1] * 0.4 + 0.1, hn[2] * 0.7 + 0.5]);
   const right = normalize(cross([0, 1, 0], face));
   const up = cross(face, right);
   // 줄무늬 리본: 꽃 뒤의 고리 둘

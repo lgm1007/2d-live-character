@@ -101,14 +101,14 @@ export function skirtPoint(theta, v, grow = 0) {
 // 뒷머리 사슬이 지나는 자리. row: 0(뒤통수) → 4(끝). [높이, 옆 반지름, 뒤 반지름, 각을 뒤쪽으로 모으는 정도]
 const BACK_ROWS = [
   [1.345, 0.116, 0.104, 1],
-  [1.255, 0.158, 0.1, 0.9],
-  [1.165, 0.207, 0.1, 0.82],
-  [1.075, 0.226, 0.104, 0.78],
-  // 팔꿈치 높이에서는 팔 뒤로 모였다가 그 아래에서 다시 바깥으로 퍼진다(원화의 정면 윤곽).
-  [0.985, 0.188, 0.11, 0.76],
-  [0.895, 0.232, 0.11, 0.74],
+  [1.255, 0.166, 0.1, 0.9],
+  // 새 시트의 정면처럼 어깨부터 넓게 퍼져 그 폭으로 내려온다.
+  [1.165, 0.226, 0.1, 0.82],
+  [1.075, 0.254, 0.104, 0.78],
+  [0.985, 0.262, 0.11, 0.76],
+  [0.895, 0.262, 0.11, 0.74],
   [0.805, 0.256, 0.104, 0.72],
-  [0.715, 0.262, 0.098, 0.7],
+  [0.715, 0.24, 0.098, 0.7],
 ];
 export const BACK_ANGLES = [105, 135, 160, 180, 200, 225, 255];
 
@@ -167,7 +167,7 @@ for (let k = 0; k < SKIRT.sectors; k += 1) {
 // 뒷머리
 BACK_ANGLES.forEach((angle, k) => {
   chain(`back${k}_`, 'head', [0, 1, 2, 3, 4, 5, 6].map((row) => backPoint(angle, row)), {
-    stiffness: 1.05, drag: 0.3, gravity: 0.55, radius: 0.03, group: 'hair', fit: hairFit,
+    stiffness: 1.25, drag: 0.34, gravity: 0.75, radius: 0.026, group: 'hair', fit: hairFit,
   });
 });
 
@@ -204,8 +204,8 @@ for (const [S, s] of [['L', 1], ['R', -1]]) {
 chain('bangC_', 'head', [[0, 1.458, 0.076], [0, 1.386, 0.09]], { stiffness: 4.2, drag: 0.45, gravity: 0.2, radius: 0.006, group: 'bang', fit: hairFit });
 chain('ahoge_', 'head', [[0.004, 1.51, 0.006], [0.016, 1.526, 0.02]], { stiffness: 5, drag: 0.5, gravity: 0.05, radius: 0, group: 'small', fit: hairFit });
 // 머리 장식 리본의 늘어진 끈 두 가닥
-chain('ribbonA_', 'head', [[0.131, 1.452, 0.037], [0.143, 1.397, 0.043], [0.149, 1.341, 0.045]], { stiffness: 2.8, drag: 0.32, gravity: 0.4, radius: 0.006, group: 'cloth', fit: headFit });
-chain('ribbonB_', 'head', [[0.139, 1.454, 0.031], [0.165, 1.411, 0.029], [0.191, 1.363, 0.025]], { stiffness: 3.4, drag: 0.32, gravity: 0.3, radius: 0.006, group: 'cloth', fit: headFit });
+chain('ribbonA_', 'head', [[0.130, 1.460, -0.039], [0.138, 1.410, -0.043], [0.142, 1.362, -0.047]], { stiffness: 2.8, drag: 0.32, gravity: 0.4, radius: 0.006, group: 'cloth', fit: headFit });
+chain('ribbonB_', 'head', [[0.134, 1.462, -0.051], [0.152, 1.422, -0.063], [0.168, 1.380, -0.075]], { stiffness: 3.4, drag: 0.32, gravity: 0.3, radius: 0.006, group: 'cloth', fit: headFit });
 // 치마 앞의 꽃 달린 끈
 chain('strap_', 'hips', [0.02, 0.38, 0.66].map((v) => skirtPoint(32 * DEG, v, 0.01)), { stiffness: 2.6, drag: 0.36, gravity: 0.6, radius: 0.012, group: 'cloth' });
 
@@ -221,8 +221,8 @@ export const COLLIDERS = [
   // 소매가 부풀어 있어 팔보다 넉넉하게 잡는다.
   { bone: 'upperArmL', a: SHOULDER, b: ELBOW, r: 0.06, groups: ['hair'] },
   { bone: 'upperArmR', a: mirror(SHOULDER), b: mirror(ELBOW), r: 0.06, groups: ['hair'] },
-  { bone: 'lowerArmL', a: ELBOW, b: WRIST, r: 0.05, groups: ['hair'] },
-  { bone: 'lowerArmR', a: mirror(ELBOW), b: mirror(WRIST), r: 0.05, groups: ['hair'] },
+  { bone: 'lowerArmL', a: ELBOW, b: WRIST, r: 0.044, groups: ['hair'] },
+  { bone: 'lowerArmR', a: mirror(ELBOW), b: mirror(WRIST), r: 0.044, groups: ['hair'] },
   { bone: 'upperLegL', a: HIP, b: KNEE, r: 0.056, groups: ['skirt'] },
   { bone: 'upperLegR', a: mirror(HIP), b: mirror(KNEE), r: 0.056, groups: ['skirt'] },
   { bone: 'hips', a: [0.04, 0.88, 0], b: [-0.04, 0.88, 0], r: 0.085, groups: ['skirt', 'cloth'] },

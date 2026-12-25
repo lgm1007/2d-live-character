@@ -151,6 +151,6 @@ export function buildHead(parts) {
       [Math.sin(yaw), 0, Math.cos(yaw)],
     ];
     const k = HEAD_FIT.scale;
-    ball(parts.skin, headFit([0.0812 * s, 1.352, -0.014]), [0.0052 * k, 0.0175 * k, 0.0115 * k], { nu: 12, nv: 8, skin, basis, prm: [0.7, 0.92, 0, 0] });
+    ball(parts.skin, headFit([0.0835 * s, 1.352, -0.014]), [0.0068 * k, 0.0195 * k, 0.013 * k], { nu: 14, nv: 10, skin, basis, prm: [0.7, 0.92, 0, 0] });
   }
 }
