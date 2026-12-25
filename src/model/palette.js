@@ -29,7 +29,7 @@ const GOLD = hex('#eccb98');
 export const MATERIALS = {
   skin: material({ base: hex('#feedeb'), shade: hex('#f5cbcf'), outline: hex('#a8656f'), ramp: [-0.06, 0.1, 24, 0], look: [1, 0.7, 2.8, 0] }),
   face: material({ type: 1, base: hex('#feeeed'), shade: hex('#fadfe0'), outline: hex('#a8656f'), ramp: [-0.3, 0.14, 24, 0], look: [0.6, 0.6, 3, 0], line: 0.8 }),
-  hair: material({ type: 2, base: hex('#84616d'), shade: hex('#674a56'), spec: hex('#a9848f'), outline: hex('#432b35'), ramp: [-0.06, 0.34, 0, 0.6], look: [0, 0.45, 2.4, 0.1], rim: hex('#2c2024'), line: 0.62 }),
+  hair: material({ type: 2, base: hex('#87636f'), shade: hex('#5f434f'), spec: hex('#ad8893'), outline: hex('#3a232d'), ramp: [-0.06, 0.3, 0, 0.8], look: [0, 0.45, 2.4, 0.1], rim: hex('#2c2024'), line: 0.62 }),
   white: material({ base: hex('#fff8f5'), shade: hex('#ecd9e0'), outline: hex('#a38894'), ramp: [0.0, 0.17, 24, 0], rim: hex('#141014') }),
   flower: material({ base: hex('#fffdfb'), shade: hex('#ecdcea'), outline: hex('#b497ad'), ramp: [-0.1, 0.2, 24, 0], rim: hex('#0c0a0c'), line: 0.8 }),
   navy: material({ base: hex('#5e5071'), shade: hex('#41334f'), outline: hex('#251b2e'), ramp: [0.02, 0.15, 24, 0], rim: hex('#50456a') }),

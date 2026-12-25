@@ -187,7 +187,7 @@ void main() {
   vec3 hairN = normalize(mix(vec3(hairD.x, 0.0, hairD.z + 0.03), hairD, onHead));
   if (uMat == 2) {
     // 물결마다 명암이 얼룩지지 않게 머리 덩어리의 둥근 면 쪽으로 법선을 눕힌다.
-    Ns = normalize(mix(N, hairN, 0.66));
+    Ns = normalize(mix(N, hairN, 0.82));
   }
   float ndl = dot(Ns, L);
   float ndv = max(dot(N, V), 0.0);
@@ -202,6 +202,17 @@ void main() {
     float v = vUV.y;
     float aa = fwidth(v);
     if (inner < 0.5) {
+      // 주름의 골을 따라 가는 선을 긋는다(도형의 주름과 같은 식).
+      float th = vUV.x * 6.2832;
+      float ff = 0.6 * sin(th * 8.0 + 0.4) + 0.4 * sin(th * 13.0 + 1.7);
+      float df = 4.8 * cos(th * 8.0 + 0.4) + 5.2 * cos(th * 13.0 + 1.7);
+      float dpx = abs(df) / max(fwidth(df), 1e-4);
+      float foldLine = (1.0 - smoothstep(0.4, 1.3, dpx)) * step(ff, -0.15) * smoothstep(0.1, 0.4, v) * 0.85;
+      base = mix(base, shade * 0.7, foldLine);
+      shade = mix(shade, shade * 0.7, foldLine);
+      // 주름의 등은 조금 밝다.
+      float ridge = smoothstep(0.35, 0.95, ff) * smoothstep(0.2, 0.6, v) * 0.1;
+      base += ridge * vec3(0.5, 0.48, 0.62);
       float hem = smoothstep(0.93 - aa, 0.93 + aa, v);
       base = mix(base, uAlt2, hem);
       shade = mix(shade, uAlt2 * vec3(0.74, 0.72, 0.84), hem);
@@ -245,6 +256,18 @@ void main() {
     float g = band(vUV.y, 0.86, 0.012, aa) * step(inner, 0.5);
     base = mix(base, uAlt, g);
     shade = mix(shade, uAlt * 0.8, g);
+  } else if (uMat == 0 && vPrm.w > 0.5) {
+    // 소매: 조인 양 끝에서 가운데로 뻗는 주름선과 그 옆의 옅은 그늘
+    float fx = vUV.x * 9.0;
+    float h = hash(floor(fx) + 4.0);
+    float d = abs(fract(fx) - (0.3 + 0.4 * h));
+    float ends = max(1.0 - smoothstep(0.03, 0.3 + 0.2 * h, vUV.y), smoothstep(0.7 - 0.2 * h, 0.97, vUV.y));
+    float fa = fwidth(fx);
+    float ln = (1.0 - smoothstep(0.03, 0.03 + fa, d)) * ends;
+    float soft = (1.0 - smoothstep(0.0, 0.32, d)) * ends * 0.55;
+    base = mix(base, shade, soft);
+    base = mix(base, shade * vec3(0.8, 0.74, 0.82), ln * 0.75);
+    shade = mix(shade, shade * vec3(0.8, 0.74, 0.82), ln * 0.75);
   } else if (uMat == 7) {
     // 허리띠: 위아래 가장자리의 박음선과 가운데 띠
     float aa = fwidth(vUV.y);
@@ -262,7 +285,7 @@ void main() {
   // 면의 굴곡이 드러나도록 넓은 명암을 살짝 얹는다.
   float wrap = ndl * 0.5 + 0.5;
   // 얼굴은 원화처럼 맑게 두려고 이 명암을 옅게만 얹는다.
-  float depth = uMat == 1 ? 0.35 : 1.0;
+  float depth = uMat == 1 ? 0.3 : 0.5;
   col *= mix(1.0, mix(0.925, 1.02, smoothstep(0.15, 1.0, wrap)), depth);
   col *= mix(vec3(1.0), mix(vec3(0.955, 0.94, 0.99), vec3(1.0), N.y * 0.5 + 0.5), depth);
   col *= mix(0.84, 1.0, smoothstep(0.0, 0.9, ao));
@@ -292,7 +315,11 @@ void main() {
     float el = hairD.y / max(length(hairD), 1e-4);
     float facing = smoothstep(0.05, 0.5, dot(hairN, V)) * smoothstep(-0.3, 0.3, dot(hairN, L));
     // 묶음마다 밝기를 조금씩 달리해 가닥이 겹친 느낌을 낸다.
-    col *= 0.93 + 0.13 * hash(lockId + 1.7);
+    col *= 0.9 + 0.18 * hash(lockId + 1.7);
+    // 원화의 그늘 면: 묶음의 가장자리와 아래로 말려 들어간 쪽, 목 뒤로 넘어간 머리는 짙다.
+    float edgeShade = 1.0 - smoothstep(0.55, 0.92, ao);
+    float under = (1.0 - onHead) * smoothstep(0.03, -0.05, hairD.z);
+    col = mix(col, uShade * 0.9, max(edgeShade * 0.7, under * 0.75));
     // 윤기 띠: 묶음마다 높이와 길이가 달라 띠가 끊겨 보인다.
     float c = uHairC.w + (rnd - 0.5) * 0.09;
     float wide = 0.05 + 0.03 * hash(lockId + 7.3);
@@ -306,14 +333,26 @@ void main() {
     float soft = pow(sqrt(max(0.0, 1.0 - th * th)), 10.0) * lit * (1.0 - onHead);
     col = mix(col, uSpecCol, soft * 0.22);
     // 묶음 안의 가는 선: 묶음마다 한두 줄, 길이를 따라 나타났다 사라진다.
-    float aa = fwidth(across) * 1.2;
-    // 둘레의 0 과 1 이 겉면 한가운데다. 선은 겉면의 양옆에 한 줄씩 둔다.
-    float l1 = 1.0 - smoothstep(0.012, 0.012 + aa, abs(across - (0.04 + 0.15 * rnd)));
-    float l2 = 1.0 - smoothstep(0.009, 0.009 + aa, abs(across - (0.82 + 0.14 * hash(lockId + 3.1))));
-    float along = smoothstep(0.05, 0.25, vUV.y) * (1.0 - smoothstep(0.7, 0.95, vUV.y));
-    float fade1 = smoothstep(-0.2, 0.5, sin(vUV.y * 7.0 + rnd * 20.0));
-    float fade2 = smoothstep(0.0, 0.6, sin(vUV.y * 5.0 + rnd * 9.0 + 2.0));
-    col = mix(col, uShade * 0.86, max(l1 * fade1, l2 * fade2 * 0.8) * along * vPrm.x * 0.55);
+    float aa = fwidth(across) * 1.1;
+    float along = smoothstep(0.04, 0.2, vUV.y) * (1.0 - smoothstep(0.78, 0.97, vUV.y));
+    // 묶음 안의 가는 가닥 선: 원화의 펜선처럼 가늘고, 길이를 따라 나타났다 사라진다. 겉면(둘레의 0 과 1 근처)에만 둔다.
+    float strandLine = 0.0;
+    float lightLine = 0.0;
+    for (int i = 0; i < 6; i += 1) {
+      float fi = float(i);
+      float h1 = hash(lockId * 3.7 + fi * 11.3);
+      float h2 = hash(lockId * 5.1 + fi * 7.9 + 2.0);
+      float pos = (i < 3 ? 0.015 : 0.765) + 0.22 * h1;
+      // 선이 살짝 굽이치게 한다.
+      pos += 0.012 * sin(vUV.y * (5.0 + 4.0 * h2) + h1 * 20.0);
+      float wdt = 0.0035 + 0.004 * h2;
+      float ln = 1.0 - smoothstep(wdt, wdt + aa, abs(across - pos));
+      float fade = smoothstep(-0.1, 0.5, sin(vUV.y * (4.0 + 5.0 * h1) + h2 * 30.0));
+      if (i == 2 || i == 5) lightLine = max(lightLine, ln * fade);
+      else strandLine = max(strandLine, ln * fade * (0.55 + 0.45 * h2));
+    }
+    col = mix(col, uShade * 0.66, strandLine * along * vPrm.x * 0.7);
+    col = mix(col, uSpecCol, lightLine * along * lit * 0.3);
     // 얼굴 가까이 내려온 앞머리 끝에는 살빛이 옅게 비친다.
     col = mix(col, vec3(0.80, 0.62, 0.66), vPrm.w * 0.3);
   } else if (uMat == 5 || uMat == 8) {
@@ -335,7 +374,7 @@ void main() {
   float fres = pow(1.0 - ndv, uLook.z);
   float rimSide = smoothstep(-0.1, 0.7, dot(N, uRimDir));
   float rim = smoothstep(0.35, 0.75, fres) * (0.3 + 0.7 * rimSide) * mix(0.55, 1.0, lit);
-  col = mix(col, col + uRimCol, rim * uLook.y * (1.0 - line));
+  col = mix(col, col + uRimCol, rim * uLook.y * 0.45 * (1.0 - line));
 
   if (uMode == 1) {
     if (line < 0.02) discard;

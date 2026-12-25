@@ -276,15 +276,16 @@ function buildBlouseFront(parts) {
     along(0.0105, 1.218, 1.046, 0.019, 15, tmp.white, 0.0048);
     along(0.0265, 1.125, 1.046, 0.014, 7, tmp.lavender, 0.004);
     // 어깨에서 가슴으로 내려오는 넓은 주름
-    const yoke = [[0.03, 1.2365], [0.047, 1.216], [0.055, 1.185], [0.047, 1.152], [0.03, 1.128]];
+    // 원화처럼 어깨선에서 시작해 가슴 가운데로 모이는 V 자 모양. 물결은 크고 완만하게 한다.
+    const yoke = [[0.05, 1.238], [0.068, 1.214], [0.07, 1.18], [0.056, 1.146], [0.036, 1.118]];
     frill(tmp.white, {
-      nt: 55,
+      nt: 60,
       ns: 4,
-      width: 0.027,
-      waves: 9,
-      amp: 0.0062,
-      amp2: 0.003,
-      lift: 0.007,
+      width: 0.031,
+      waves: 7,
+      amp: 0.0048,
+      amp2: 0.002,
+      lift: 0.008,
       curve: (u) => {
         const [x, y] = spline(yoke, u);
         const [x1, y1] = spline(yoke, Math.min(1, u + 0.02));

@@ -118,7 +118,8 @@ function lock(mesh, o) {
   };
   const tipFrom = o.tipFrom ?? 0.5;
   const tipPow = o.tipPow ?? 0.8;
-  const profile = (t) => (0.4 + 0.6 * smoothstep(0, 0.22, t)) * (1 - smoothstep(tipFrom, 1, t)) ** tipPow + 0.025;
+  // 끝은 붓끝처럼 뾰족하게 빠진다.
+  const profile = (t) => (0.4 + 0.6 * smoothstep(0, 0.22, t)) * (1 - smoothstep(tipFrom, 1, t)) ** tipPow + 0.006;
   const ao = o.ao ?? 1;
   sweep(mesh, {
     nu: o.nu ?? 8,
@@ -128,7 +129,7 @@ function lock(mesh, o) {
     section: (t, a) => {
       const k = profile(t);
       const w = (o.w / 2) * k;
-      const th = (o.th / 2) * (0.45 + 0.55 * k);
+      const th = (o.th / 2) * (0.25 + 0.5 * k);
       // 겉면은 둥글고 가장자리는 얇은 단면
       return [Math.cos(a) * th, Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.85 * w];
     },
@@ -422,6 +423,29 @@ export function buildHair(parts) {
       puff: 0.17,
       nu: 6,
       line: 0.7,
+    });
+  }
+
+  // 윤곽 밖으로 날리는 실 같은 가닥. 원화의 가장자리처럼 덩어리의 윤곽을 흐트러뜨린다.
+  for (let i = 0; i < 18; i += 1) {
+    const f = (i + 0.5) / 18;
+    const a = lerp(62, 298, f) + (rand() - 0.5) * 8;
+    const ca = lerp(96, 264, f);
+    const ext = 1.07 + 0.08 * rand();
+    const start = 0.45 + 0.35 * rand();
+    const end = 0.8 + 2.6 * rand();
+    lock(hair, {
+      pts: [hs(a, start, 0.03), hs(a, start - 0.14, 0.044), hs(a, 0.3, 0.046), ...rowsTo(0.35, end).map((r) => down(ca, r, r === end ? ext * 1.08 : ext))],
+      w: 0.006 + 0.005 * rand(),
+      th: 0.004,
+      tipFrom: 0.25,
+      tipPow: 1.1,
+      skin: backSkin(ca),
+      wave: { amp: 0.008 + 0.008 * rand(), freq: 2.4 + rand() * 1.4, phase: rand() * TAU, from: 0.2, depth: 0.003, curl: 0.6 },
+      nv: 30,
+      nu: 5,
+      line: 0.75,
+      puff: 0.15,
     });
   }
 

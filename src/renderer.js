@@ -389,7 +389,7 @@ export class Renderer {
       const mat = part.material;
       if (mat.line === 0) return false;
       gl.uniform3fv(o.u.uColor, mat.outline);
-      gl.uniform4f(o.u.uLine, 0.0021 * mat.line, s.projScale, 0.7 * s.lineScale, 2.3 * s.lineScale);
+      gl.uniform4f(o.u.uLine, 0.0017 * mat.line, s.projScale, 0.55 * s.lineScale, 1.85 * s.lineScale);
       gl.uniform4f(o.u.uMorph, mat.type === 1 ? s.morph : 0, 0, 0, 0);
       return true;
     });

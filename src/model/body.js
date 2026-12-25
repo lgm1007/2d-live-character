@@ -151,6 +151,7 @@ function buildArm(parts) {
       return [Math.cos(a) * r * 0.93, Math.sin(a) * r];
     },
     skin: (t) => armSkin(lerp(-0.016, 0.178, t)),
+    prm: () => [1, 1, 0, 1], // 넷째 값: 셰이더가 주름선을 그린다
     capStart: true,
     capEnd: true,
   });
@@ -168,6 +169,7 @@ function buildArm(parts) {
       return [Math.cos(a) * r * 0.94, Math.sin(a) * r + 0.004 * Math.sin((t * 0.9 + 0.05) * Math.PI)];
     },
     skin: (t) => armSkin(lerp(0.172, 0.352, t)),
+    prm: () => [1, 1, 0, 1],
     capStart: true,
     capEnd: true,
   });
