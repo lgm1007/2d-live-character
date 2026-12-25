@@ -32,6 +32,8 @@ if (params.get('ui') === '0') stage.classList.add('no-ui');
 const fixedLevel = params.has('q') ? Math.min(DPR.length - 1, Math.max(0, Math.round(Number(params.get('q')) || 0))) : null;
 
 const renderer = new Renderer(canvas);
+// 확인용: ?hide=hair,under 처럼 주면 그 레이어를 그리지 않는다(어긋남이 어느 레이어에서 나오는지 가릴 때).
+if (params.get('hide')) renderer.hidden = new Set(params.get('hide').split(','));
 const character = new Character();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 character.calm = reduceMotion.matches;

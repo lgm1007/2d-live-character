@@ -216,7 +216,7 @@ export class Renderer {
       const grid = this.grids[i];
       const layer = this.layers[i];
       const alpha = opacity(grid.name, params);
-      if (alpha < 0.004) continue;
+      if (alpha < 0.004 || this.hidden?.has(grid.name)) continue;
       gl.uniform1f(this.uAlpha, alpha);
       deform(grid.name, grid.rest, grid.stat, grid.pos, params);
       gl.bindTexture(gl.TEXTURE_2D, layer.tex);

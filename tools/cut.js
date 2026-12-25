@@ -51,6 +51,9 @@ export const POLY = {
   // 가슴의 리본과 브로치가 있는 자리. 리본은 머리카락보다 앞에 있어서 따로 떼어 머리카락 위에 그린다.
   bowArea: [[500, 385], [720, 385], [720, 524], [500, 524]],
   brooch: [[575, 400], [588, 392], [604, 392], [617, 400], [620, 428], [613, 450], [590, 453], [575, 442]],
+  // 목의 양옆. 목의 가장자리는 분홍빛이라 머리카락으로 읽히는데, 목에 붙어 있어야 한다.
+  // 머리카락에 두면 머리카락이 목에서 벌어질 때 살색 줄이 머리카락을 따라간다.
+  neck: [[540, 326], [628, 326], [628, 366], [540, 366]],
   // 어깨 바깥. 여기에는 옷을 이어 그리지 않는다(머리카락이 흔들릴 때 어깨 밖으로 흰 면이 드러난다).
   // 첫째는 옆 그림에 가려 잘라 낸 왼쪽 머리카락 끝의 밑, 둘째는 오른쪽 어깨의 위다.
   noBody: [
@@ -199,6 +202,8 @@ export function cut(image, lid) {
   for (let i = 0; i < N; i += 1) hc[i] = A[i] && hairColor(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) ? 1 : 0;
   const eyes = polyMask([POLY.eyeL, POLY.eyeR]);
   let hair = components(and(dilate(erode(hc, 2), 3), hc), 200);
+  const neckSide = polyMask(POLY.neck);
+  for (let i = 0; i < N; i += 1) if (neckSide[i] && hair[i] && 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2] > 150) hair[i] = 0;
 
   // 2-1. 눈. 눈 자리 안에서 속눈썹(아주 어두운 색), 눈동자(보랏빛), 그 선에 둘러싸인 흰자만 뗀다.
   // 같은 자리에 걸친 앞머리(중간 밝기의 갈색)와 살색은 건드리지 않는다.
@@ -386,6 +391,13 @@ export function cut(image, lid) {
     for (let i = 0; i < N; i += 1) if (nearNeck[i] && !hairAll[i]) out.data[i * 4 + 3] = 0;
     return out;
   };
+  // 얼굴도 머리카락 밑으로 이어 그리는데, 목 옆에서는 지운다. 얼굴의 살색은 목보다 밝아서,
+  // 머리카락이 목에서 벌어질 때 목 옆에 밝은 줄로 보인다. 거기서는 몸 레이어의 목 색이 보여야 한다.
+  const clearFaceByNeck = (out) => {
+    const nearNeck = dilate(body, 32);
+    for (let i = 0; i < N; i += 1) if (nearNeck[i] && hairAll[i]) out.data[i * 4 + 3] = 0;
+    return out;
+  };
   // 눈썹 밑에 깔리는 레이어의 그 자리를 짐작한 색으로 바꾼다.
   const underBrow = (out, mask) => {
     for (let i = 0; i < N; i += 1) {
@@ -404,6 +416,22 @@ export function cut(image, lid) {
   const bigDark = components(darkBody, 24);
   const byHair = dilate(hair, 3);
   for (let i = 0; i < N; i += 1) if (darkBody[i] && !bigDark[i] && byHair[i]) body[i] = 0;
+  // 머리카락 바로 옆에서 머리카락 빛을 띤 화소(윤곽선의 흐린 가장자리)도 머리카락으로 돌린다.
+  // 몸에 두면 머리카락이 비켜날 때 옷 위에 점선으로 남는다.
+  const rimHair = dilate(hair, 2);
+  for (let i = 0; i < N; i += 1) {
+    if (!body[i] || !rimHair[i]) continue;
+    const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+    // 목 옆에서는 조금 더 밝은 화소까지 머리카락으로 본다. 목의 가장자리에 남으면 머리카락이 벌어질 때 가는 세로줄이 된다.
+    if (hairColor(r, g, b) && 0.299 * r + 0.587 * g + 0.114 * b < (neckSide[i] ? 185 : 165)) body[i] = 0;
+    // 옷은 희거나 옅은 보랏빛이다. 머리카락 옆에서 붉은 기가 도는 밝은 화소는 머리카락 윤곽선이 옷에 번진 것이다(목 옆은 살색이라 뺀다).
+    else if (!neckSide[i] && r - g > 14 && b - r < -12 && 0.299 * r + 0.587 * g + 0.114 * b < 222) body[i] = 0;
+  }
+  // 그러고도 머리카락 둘레에 한두 화소로 남는 어두운 점을 마저 돌린다.
+  const midBody = body.map((v, i) => (v && 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2] < 175 ? 1 : 0));
+  const bigMid = components(midBody, 10);
+  const aroundHair = dilate(hair, 5);
+  for (let i = 0; i < N; i += 1) if (midBody[i] && !bigMid[i] && aroundHair[i]) body[i] = 0;
   const hairAll = new Uint8Array(N);
   for (let i = 0; i < N; i += 1) hairAll[i] = A[i] && !face[i] && !orn[i] && !body[i] ? 1 : 0;
 
@@ -418,15 +446,14 @@ export function cut(image, lid) {
   const bowCore = components(dilate(erode(navy, 1), 1), 500);
   const brooch = polyMask(POLY.brooch);
   const bowInner = and(upperOf(erode(dilate(upperOf(bowCore, brooch), 4), 4), dilate(bowCore, 1)), body);
-  // 리본과 머리카락 사이에 낀 화소(윤곽선의 흐린 가장자리)도 리본에 넣는다. 빠지면 머리카락이 흔들릴 때 그 줄만 제자리에 남는다.
-  const bow = upperOf(bowInner, and(and(dilate(bowInner, 3), dilate(hairAll, 3)), body));
-  // 리본의 윤곽선이 머리카락 쪽으로 번진 화소(짙거나 푸르스름한 곳)는 리본의 것이다. 머리카락에 두면 흔들릴 때 점선처럼 따라온다.
+  // 리본과 머리카락 사이에 낀 짙은 화소(윤곽선의 흐린 가장자리)도 리본에 넣는다. 빠지면 머리카락이 흔들릴 때 그 줄만 제자리에 남는다.
+  // 그 사이로 보이는 흰 옷은 넣지 않는다. 리본과 함께 앞에 그려지면 머리카락이 지나갈 때 흰 점으로 뜬다.
+  const between = and(and(dilate(bowInner, 3), dilate(hairAll, 3)), body);
+  const bow = upperOf(bowInner, between.map((v, i) => (v && 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2] < 150 ? 1 : 0)));
+  // 리본과 맞닿은 머리카락 두 화소는 리본에 넣는다. 리본의 윤곽선이 번진 자리라 색이 고르지 않아서,
+  // 머리카락에 두거나 색으로 골라 나누면 머리카락이 비켜날 때 리본 옆에 점선이 남는다.
   const nearBow = dilate(bow, 2);
-  for (let i = 0; i < N; i += 1) {
-    if (!nearBow[i] || !hairAll[i]) continue;
-    const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
-    if (0.299 * r + 0.587 * g + 0.114 * b < 100 || b - r > -6) { hairAll[i] = 0; body[i] = 1; bow[i] = 1; }
-  }
+  for (let i = 0; i < N; i += 1) if (nearBow[i] && hairAll[i]) { hairAll[i] = 0; body[i] = 1; bow[i] = 1; }
 
   // 4. 가려진 자리 메우기: 아는 색을 이웃으로 한 화소씩 번지게 한 뒤 고르게 편다.
   const layer = (own, under, reach, o = {}) => {
@@ -585,12 +612,15 @@ export function cut(image, lid) {
     }
     return out;
   };
+  // 목이 머리카락과 맞닿는 두 화소는 원화에서 목보다 조금 밝다. 머리카락이 벌어지면 그 줄만 따로 보이므로,
+  // 몸 레이어에서는 그 두 화소를 안쪽의 목 색으로 메운다.
+  const neckRim = and(and(body, neckSide), dilate(hairAll, 2));
   const layers = {
     // 가려진 자리는 밝은 색(살, 옷)으로만 메운다. 윤곽선이나 리본의 짙은 색이 번지면 고개를 돌릴 때 턱 밑에 얼룩이 보인다.
-    body: layer(body, and(upper(hairAll, face, orn), not(polyMask(POLY.noBody))), 28, { extra: patch, seed: (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b > 150 }),
+    body: layer(and(body, not(neckRim)), and(upper(hairAll, face, orn), not(polyMask(POLY.noBody))), 28, { extra: upper(patch, neckRim), seed: (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b > 150 }),
     under: clearNearNeck(layer(hairAll, face, 12)),
     // 앞머리 밑의 얼굴은 살색으로만 메운다(속눈썹이나 윤곽선의 어두운 색이 번지지 않게).
-    face: underBrow(paintHairSide(layer(skin, upper(hairAll, orn), 20, { extra: eyeOnly, seed: (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b > 196 && b - g < 16, smooth: 260 })), skin),
+    face: clearFaceByNeck(underBrow(paintHairSide(layer(skin, upper(hairAll, orn), 20, { extra: eyeOnly, seed: (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b > 196 && b - g < 16, smooth: 260 })), skin)),
     eyeL: layer(eyeOnly.map((v, i) => (v && i % W < HEAD.mid[0] ? 1 : 0)), new Uint8Array(N), 0),
     eyeR: layer(eyeOnly.map((v, i) => (v && i % W >= HEAD.mid[0] ? 1 : 0)), new Uint8Array(N), 0),
     shutL: closedEye(HEAD.eyeL, 1),
