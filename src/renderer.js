@@ -1,6 +1,6 @@
 // 레이어를 격자로 그리는 WebGL 렌더러. 라이브러리 없이 쓴다.
 // 레이어마다 텍스처 한 장과 격자 하나를 두고, 프레임마다 격자의 점 자리만 새로 올린다.
-import { ART, LAYERS, STATIC, deform, prepare } from './rig.js';
+import { ART, LAYERS, STATIC, deform, opacity, prepare } from './rig.js';
 
 const VERT = `
 attribute vec2 aPos;
@@ -15,9 +15,10 @@ void main() {
 const FRAG = `
 precision mediump float;
 uniform sampler2D uTex;
+uniform float uAlpha;
 varying vec2 vUV;
 void main() {
-  gl_FragColor = texture2D(uTex, vUV);
+  gl_FragColor = texture2D(uTex, vUV) * uAlpha;
 }`;
 
 function loadImage(url) {
@@ -134,6 +135,7 @@ export class Renderer {
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
     this.prog = prog;
     this.uView = gl.getUniformLocation(prog, 'uView');
+    this.uAlpha = gl.getUniformLocation(prog, 'uAlpha');
     gl.useProgram(prog);
     gl.uniform1i(gl.getUniformLocation(prog, 'uTex'), 0);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -209,6 +211,9 @@ export class Renderer {
     for (let i = 0; i < this.layers.length; i += 1) {
       const grid = this.grids[i];
       const layer = this.layers[i];
+      const alpha = opacity(grid.name, params);
+      if (alpha < 0.004) continue;
+      gl.uniform1f(this.uAlpha, alpha);
       deform(grid.name, grid.rest, grid.stat, grid.pos, params);
       gl.bindTexture(gl.TEXTURE_2D, layer.tex);
       gl.bindBuffer(gl.ARRAY_BUFFER, layer.posBuf);
@@ -226,7 +231,9 @@ export class Renderer {
 export async function drawStill(canvas, base, view, ratio) {
   const g = canvas.getContext('2d');
   if (!g) return false;
-  const images = await Promise.all(LAYERS.map((l) => loadImage(`${base}${l.name}.png`)));
+  // 감은 눈 그림은 빼고 그린다.
+  const shown = LAYERS.filter((l) => opacity(l.name, { eyeL: 1, eyeR: 1 }) > 0);
+  const images = await Promise.all(shown.map((l) => loadImage(`${base}${l.name}.png`)));
   canvas.width = Math.round(view.width * ratio);
   canvas.height = Math.round(view.height * ratio);
   for (const img of images) g.drawImage(img, view.x * ratio, view.y * ratio, ART.w * view.scale * ratio, ART.h * view.scale * ratio);

@@ -217,9 +217,13 @@ if (mode === 'shots') {
   await b.open('tools/identity.html');
   await save('identity');
   console.log('원화와의 대조:', await b.run('return JSON.stringify(window.result)'));
+  // 감은 눈을 시트의 표정 그림과 나란히
+  await b.size(1350, 362, 1);
+  await b.open('tools/closed.html');
+  await save('closed-eyes');
   // 레이어
   await b.size(1340, 1100, 1);
-  await b.open('tools/cut.html?show=body,under,face,eyes,hair,orn');
+  await b.open('tools/cut.html?show=body,under,face,eyeL,eyeR,shutL,shutR,hair,orn');
   await save('layers');
   if (b.errors.length) console.log('콘솔 오류:', b.errors);
   b.close();

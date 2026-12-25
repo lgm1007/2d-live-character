@@ -1,7 +1,11 @@
 // 원화 시트에서 상반신 그림을 잘라 레이어로 나누는 계산. 브라우저(tools/cut.html)에서 돈다.
 // 좌표는 모두 시트(art/art-sheet.png)의 화소 자리다.
 
+import { HEAD } from '../src/rig.js';
+
 export const CROP = { x: 352, y: 0, w: 440, h: 524 };
+// 시트의 "Eyelid / Brow" 칸에 있는 감은 눈 그림. anchor 는 그 그림에서 눈 가운데에 놓을 자리.
+export const LID = { x: 1162, y: 780, w: 86, h: 44, anchor: [1205, 803], scale: 1.06, thin: 0.8, shift: [6, 5] };
 
 export const POLY = {
   // 옆에 그려진 전신 그림의 손과 소매가 걸친 자리(상반신 그림의 것이 아니다)
@@ -44,7 +48,7 @@ function inside(poly, x, y) {
 
 export { inside };
 
-export function cut(image) {
+export function cut(image, lid) {
   const { width: W, height: H, data } = image;
   const N = W * H;
   const polyMask = (poly) => {
@@ -145,7 +149,8 @@ export function cut(image) {
     if (!eyes[i] || !A[i]) continue;
     const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
     const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-    if (lum < 80 || (b - g > 26 && r - g > 12 && lum < 232)) dark[i] = 1;
+    // 아랫눈꺼풀의 분홍 선처럼 살색보다 짙은 곳도 눈에 넣는다. 다만 머리카락으로 읽힌 곳(눈에 걸친 앞머리)은 아주 어두울 때만 넣는다.
+    if (lum < 80 || (b - g > 26 && r - g > 12 && lum < 232) || (lum < 204 && !hair[i])) dark[i] = 1;
   }
   const lashes = components(dilate(dark, 1), 150);
   for (let i = 0; i < N; i += 1) if (!lashes[i]) dark[i] = 0;
@@ -236,6 +241,54 @@ export function cut(image) {
     return out;
   };
   const upper = (...masks) => { const m = new Uint8Array(N); for (const one of masks) for (let i = 0; i < N; i += 1) m[i] |= one[i]; return m; };
+  // 감은 눈: 시트의 그림을 배경에서 떼어(배경과 색이 다른 만큼 불투명하게) 눈 자리에 얼굴의 기울기대로 놓는다.
+  // side 가 -1 이면 좌우를 뒤집는다(그림은 보는 쪽에서 왼쪽 눈의 것이다).
+  function closedEye(center, side) {
+    const out = new ImageData(W, H);
+    const src = lid.data;
+    const bg = [0, 0, 0];
+    let count = 0;
+    for (let x = 0; x < lid.width; x += 1) for (const y of [0, 1, lid.height - 2, lid.height - 1]) {
+      for (let c = 0; c < 3; c += 1) bg[c] += src[(y * lid.width + x) * 4 + c];
+      count += 1;
+    }
+    for (let c = 0; c < 3; c += 1) bg[c] /= count;
+    const matte = (x, y) => {
+      if (x < 0 || y < 0 || x >= lid.width || y >= lid.height) return [0, 0, 0, 0];
+      const i = (y * lid.width + x) * 4;
+      const d = Math.hypot(src[i] - bg[0], src[i + 1] - bg[1], src[i + 2] - bg[2]);
+      const a = Math.min(1, Math.max(0, (d - 7) / 95));
+      if (a <= 0) return [0, 0, 0, 0];
+      // 배경이 섞인 색에서 배경을 덜어 낸다.
+      return [0, 1, 2].map((c) => Math.min(255, Math.max(0, (src[i + c] - bg[c] * (1 - a)) / a))).concat(a);
+    };
+    const { ex, ey } = HEAD;
+    for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+      const dx = x + 0.5 - center[0];
+      const dy = y + 0.5 - center[1];
+      const u = (dx * ex[0] + dy * ex[1]) * side + LID.shift[0];
+      const v = dx * ey[0] + dy * ey[1] - LID.shift[1];
+      const sx = u / LID.scale + (LID.anchor[0] - LID.x) - 0.5;
+      // 표정 그림의 감은 눈은 선이 가늘어서 세로로 조금 줄인다.
+      const sy = v / (LID.scale * LID.thin) + (LID.anchor[1] - LID.y) - 0.5;
+      if (sx < -1 || sy < -1 || sx > lid.width || sy > lid.height) continue;
+      const x0 = Math.floor(sx), y0 = Math.floor(sy);
+      const fx = sx - x0, fy = sy - y0;
+      const acc = [0, 0, 0, 0];
+      for (const [px, py, w] of [[x0, y0, (1 - fx) * (1 - fy)], [x0 + 1, y0, fx * (1 - fy)], [x0, y0 + 1, (1 - fx) * fy], [x0 + 1, y0 + 1, fx * fy]]) {
+        const m = matte(px, py);
+        acc[0] += m[0] * m[3] * w; acc[1] += m[1] * m[3] * w; acc[2] += m[2] * m[3] * w; acc[3] += m[3] * w;
+      }
+      if (acc[3] <= 0.004) continue;
+      const i = (y * W + x) * 4;
+      out.data[i] = acc[0] / acc[3];
+      out.data[i + 1] = acc[1] / acc[3];
+      out.data[i + 2] = acc[2] / acc[3];
+      out.data[i + 3] = Math.round(acc[3] * 255);
+    }
+    return out;
+  }
+
   // 눈 둘레에서는 머리카락의 가장자리를 흐리게 한다. 눈을 감으면 속눈썹이 덮고 있던 자리에 살색이 드러나는데,
   // 그 경계가 계단처럼 보이지 않게 하려는 것이다. 눈을 뜬 원래 상태에서는 그 밑이 어두운 속눈썹이라 달라지지 않는다.
   const nearEye = dilate(eyeOnly, 5);
@@ -262,7 +315,10 @@ export function cut(image) {
     under: layer(hairAll, face, 12),
     // 앞머리 밑의 얼굴은 살색으로만 메운다(속눈썹이나 윤곽선의 어두운 색이 번지지 않게).
     face: layer(skin, upper(hairAll, orn), 20, { extra: eyeOnly, seed: (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b > 196 && b - g < 16, smooth: 260 }),
-    eyes: layer(eyeOnly, new Uint8Array(N), 0),
+    eyeL: layer(eyeOnly.map((v, i) => (v && i % W < HEAD.mid[0] ? 1 : 0)), new Uint8Array(N), 0),
+    eyeR: layer(eyeOnly.map((v, i) => (v && i % W >= HEAD.mid[0] ? 1 : 0)), new Uint8Array(N), 0),
+    shutL: closedEye(HEAD.eyeL, 1),
+    shutR: closedEye(HEAD.eyeR, -1),
     hair: soften(layer(hairAll, orn, 12, { extra: hairEdge }), hairAll),
     orn: layer(orn, new Uint8Array(N), 0),
   };
@@ -279,7 +335,7 @@ export function cut(image) {
     for (let c = 0; c < 3; c += 1) mask.data[i * 4 + c] = cls ? data[i * 4 + c] * 0.45 + t[c] * 0.55 : 0;
     mask.data[i * 4 + 3] = cls ? 255 : 0;
     let col = [255, 255, 255];
-    for (const name of ['body', 'under', 'face', 'eyes', 'hair', 'orn']) {
+    for (const name of ['body', 'under', 'face', 'eyeL', 'eyeR', 'hair', 'orn']) {
       const d = layers[name].data;
       const a = d[i * 4 + 3] / 255;
       col = [col[0] * (1 - a) + d[i * 4] * a, col[1] * (1 - a) + d[i * 4 + 1] * a, col[2] * (1 - a) + d[i * 4 + 2] * a];

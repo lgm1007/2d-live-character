@@ -8,7 +8,11 @@ export const LAYERS = [
   { name: 'body', step: 10 },
   { name: 'under', step: 8 }, // 얼굴 뒤로 조금 이어 그린 머리카락(얼굴이 움직일 때 틈이 보이지 않게)
   { name: 'face', step: 3 }, // 눈을 뺀 얼굴. 눈 자리는 살색으로 메워져 있다.
-  { name: 'eyes', step: 3 },
+  { name: 'eyeL', step: 3 },
+  { name: 'eyeR', step: 3 },
+  // 감은 눈. 시트의 눈꺼풀 그림을 눈 자리에 맞춰 놓은 것으로, 눈을 감을 때만 보인다.
+  { name: 'shutL', step: 4 },
+  { name: 'shutR', step: 4 },
   { name: 'hair', step: 8 },
   { name: 'orn', step: 6 },
 ];
@@ -25,7 +29,7 @@ const NECK = [229, 350]; // 고개를 기울일 때의 중심(턱 밑)
 // 머리를 타원체로 본다. 가운데일수록 앞으로 나와 있어서 고개를 돌릴 때 더 많이 움직인다.
 const SKULL = { c: [MID[0] - EY[0] * 42, MID[1] - EY[1] * 42], a: 125, b: 165 };
 
-export const HEAD = { eyeL: EYE_L, eyeR: EYE_R, mid: MID, mouth: MOUTH, neck: NECK };
+export const HEAD = { eyeL: EYE_L, eyeR: EYE_R, mid: MID, mouth: MOUTH, neck: NECK, tilt: TILT, ex: EX, ey: EY };
 
 // 움직임의 크기(화소, 도)
 const YAW = 15;
@@ -146,6 +150,15 @@ function brow(px, py, c, lift, tilt) {
   return (-lift * 4 + tilt * (u / 34) * 4) * w;
 }
 
+// 레이어의 불투명도. 눈을 감으면 뜬 눈이 눌리면서 사라지고 감은 눈 그림이 나타난다.
+export function opacity(kind, p) {
+  if (kind === 'eyeL') return smooth(0.1, 0.34, p.eyeL);
+  if (kind === 'eyeR') return smooth(0.1, 0.34, p.eyeR);
+  if (kind === 'shutL') return 1 - smooth(0.06, 0.3, p.eyeL);
+  if (kind === 'shutR') return 1 - smooth(0.06, 0.3, p.eyeR);
+  return 1;
+}
+
 /**
  * 한 레이어의 모든 점을 옮긴다.
  * rest: 원래 자리(x, y), stat: prepare 가 채운 값, out: 옮긴 자리, p: 지금의 매개변수
@@ -153,7 +166,9 @@ function brow(px, py, c, lift, tilt) {
 export function deform(kind, rest, stat, out, p) {
   const n = rest.length / 2;
   const face = kind === 'face';
-  const eyes = kind === 'eyes';
+  const eyeL = kind === 'eyeL';
+  const eyeR = kind === 'eyeR';
+  const shut = kind === 'shutL' ? EYE_L : kind === 'shutR' ? EYE_R : null;
   const cos = Math.cos(p.az * ROLL);
   const sin = Math.sin(p.az * ROLL);
   const eyesMoving = p.eyeL !== 1 || p.eyeR !== 1 || p.arc !== 0 || p.lidTilt !== 0 || p.gx !== 0 || p.gy !== 0 || p.wide !== 0;
@@ -167,11 +182,16 @@ export function deform(kind, rest, stat, out, p) {
     const sway = stat[i * STATIC + 2];
     const side = stat[i * STATIC + 3];
 
-    if (eyes && eyesMoving) {
-      // 가까운 쪽 눈의 규칙을 따른다.
-      const left = (x - MID[0]) * EX[0] + (y - MID[1]) * EX[1] < 0;
-      const moved = left ? eye(x, y, EYE_L, p.eyeL, p.arc, -p.lidTilt, p.gx, p.gy, p.wide) : eye(x, y, EYE_R, p.eyeR, p.arc, p.lidTilt, p.gx, p.gy, p.wide);
+    if ((eyeL || eyeR) && eyesMoving) {
+      const moved = eyeL ? eye(x, y, EYE_L, p.eyeL, p.arc, -p.lidTilt, p.gx, p.gy, p.wide) : eye(x, y, EYE_R, p.eyeR, p.arc, p.lidTilt, p.gx, p.gy, p.wide);
       if (moved) [x, y] = moved;
+    }
+    if (shut) {
+      // 감은 눈의 선: 웃을 때는 조금 더 솟고, 그냥 감을 때는 조금 눕는다.
+      const u = (x - shut[0]) * EX[0] + (y - shut[1]) * EX[1];
+      const bend = (2.2 - 4.4 * p.arc) * Math.max(0, 1 - (u / 40) ** 2);
+      x += EY[0] * bend;
+      y += EY[1] * bend;
     }
     if (face) {
       if (mouthMoving) {

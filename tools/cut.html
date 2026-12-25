@@ -17,17 +17,24 @@
       // 원화 시트의 상반신 그림을 움직임 단위(몸, 얼굴, 머리카락, 머리 장식)로 나눈다.
       // 레이어마다 위 레이어에 가려진 자리를 주변 색으로 메워서, 위 레이어가 움직여도 구멍이 나지 않게 한다.
       // 사용: node tools/cut.mjs  (이 페이지를 헤드리스 크롬으로 열어 src/art/*.png 를 쓴다)
-      import { CROP, POLY, cut } from './cut.js';
+      import { CROP, LID, cut } from './cut.js';
 
       const p = new URLSearchParams(location.search);
-      const show = (p.get('show') ?? 'mask,body,under,face,hair,orn,all,diff').split(',');
+      const show = (p.get('show') ?? 'mask,body,under,face,eyeL,shutL,hair,orn,all,diff').split(',');
       const img = new Image();
       img.onload = () => {
         const src = document.createElement('canvas');
         src.width = CROP.w; src.height = CROP.h;
         const s = src.getContext('2d', { willReadFrequently: true });
         s.drawImage(img, -CROP.x, -CROP.y);
-        const out = cut(s.getImageData(0, 0, CROP.w, CROP.h));
+        const part = document.createElement('canvas');
+        part.width = LID.w; part.height = LID.h;
+        const pc = part.getContext('2d', { willReadFrequently: true });
+        pc.drawImage(img, -LID.x, -LID.y);
+        const lid = pc.getImageData(0, 0, LID.w, LID.h);
+        // 시트의 투명도는 쓰지 않고 색만 본다.
+        for (let i = 3; i < lid.data.length; i += 4) lid.data[i] = 255;
+        const out = cut(s.getImageData(0, 0, CROP.w, CROP.h), lid);
         const row = document.getElementById('row');
         const add = (name, data) => {
           const c = document.createElement('canvas');

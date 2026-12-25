@@ -12,11 +12,11 @@ const fade = (k) => Math.sin(Math.PI * clamp(k, 0, 1)) ** 0.6;
 const NEUTRAL = { eyeL: 1, eyeR: 1, arc: 0, lidTilt: 0, wide: 0, mouthOpen: 1, mouthForm: 0, mouthWide: 1, browLift: 0, browTilt: 0 };
 export const FACES = [
   { id: 'normal', name: '기본', en: 'Normal', values: {} },
-  { id: 'happy', name: '기쁨', en: 'Happy', values: { eyeL: 0, eyeR: 0, arc: 1, browLift: 0.4 } },
+  { id: 'happy', name: '기쁨', en: 'Happy', values: { eyeL: 0, eyeR: 0, arc: 1, browLift: 0.4, mouthWide: 1.1 } },
   { id: 'surprised', name: '놀람', en: 'Surprised', values: { wide: 0.13, mouthWide: 0.6, mouthForm: -0.35, browLift: 1 } },
   { id: 'sad', name: '슬픔', en: 'Sad', values: { eyeL: 0.8, eyeR: 0.8, lidTilt: 0.85, mouthOpen: 0.1, mouthForm: -1, mouthWide: 0.9, browLift: 0.3, browTilt: 1 } },
   { id: 'angry', name: '화남', en: 'Angry', values: { eyeL: 0.84, eyeR: 0.84, lidTilt: -0.9, mouthOpen: 0.12, mouthForm: -0.75, mouthWide: 0.82, browLift: -0.7, browTilt: -1 } },
-  { id: 'blink', name: '눈 감기', en: 'Blink', values: { eyeL: 0, eyeR: 0, mouthOpen: 0.1, mouthForm: 0.9 } },
+  { id: 'blink', name: '눈 감기', en: 'Blink', values: { eyeL: 0, eyeR: 0, arc: 0.35, mouthOpen: 0.34, mouthWide: 0.7, mouthForm: -0.15 } },
 ];
 
 // 모션: k 는 0~1 로 흐르는 진행도. 고개(ax 좌우, ay 위아래, az 기울기), 몸(bx 기울기, by 뛰어오름)에 더해진다.
