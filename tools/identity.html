@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>원화와 정지 화면 대조</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { margin: 0; background: #fff; font: 12px/1.4 ui-monospace, monospace; }
+      .row { display: flex; gap: 6px; padding: 6px; }
+      figure { margin: 0; }
+      canvas { display: block; }
+      iframe { position: absolute; left: -3000px; top: 0; border: 0; }
+    </style>
+  </head>
+  <body>
+    <div class="row">
+      <figure><canvas id="a"></canvas>원화(시트에서 자른 그대로)</figure>
+      <figure><canvas id="b"></canvas>실행 화면(가만히 있을 때)</figure>
+      <figure><canvas id="c"></canvas>차이(8배로 키움)</figure>
+    </div>
+    <iframe id="live" width="440" height="524"></iframe>
+    <script type="module">
+      // 아무것도 움직이지 않을 때의 실행 화면이 원화와 화소 단위로 같은지 잰다.
+      import { CROP, POLY, inside as within } from './cut.js';
+      const BG = [252, 241, 246];
+      const cv = (id) => document.getElementById(id);
+      for (const id of ['a', 'b', 'c']) { cv(id).width = CROP.w; cv(id).height = CROP.h; }
+      const img = new Image();
+      img.onload = () => {
+        const a = cv('a').getContext('2d', { willReadFrequently: true });
+        const raw = document.createElement('canvas');
+        raw.width = CROP.w; raw.height = CROP.h;
+        const r = raw.getContext('2d', { willReadFrequently: true });
+        r.drawImage(img, -CROP.x, -CROP.y);
+        const src = r.getImageData(0, 0, CROP.w, CROP.h);
+        const alpha = Uint8ClampedArray.from(src.data);
+        // 시트의 투명도는 그림 안쪽에서도 255 에 조금 못 미친다. 안쪽은 색을 그대로 보고 바깥만 배경과 섞는다.
+        for (let i = 0; i < CROP.w * CROP.h; i += 1) {
+          const k = alpha[i * 4 + 3] >= 250 ? 1 : alpha[i * 4 + 3] / 255;
+          for (let c = 0; c < 3; c += 1) src.data[i * 4 + c] = BG[c] * (1 - k) + alpha[i * 4 + c] * k;
+          src.data[i * 4 + 3] = 255;
+        }
+        a.putImageData(src, 0, 0);
+        // 옆 그림이 걸쳐서 잘라 낸 자리와 메운 자리는 원화와 다를 수밖에 없으므로 세지 않는다.
+        const skip = (x, y) => [...POLY.cut, POLY.patch].some((poly) => within(poly, x, y));
+        const live = cv('live');
+        live.src = '../index.html?ui=0&q=3&zoom=art';
+        live.onload = () => {
+          const tick = () => {
+            const L = live.contentWindow.liveCharacter;
+            if (!L || !live.contentDocument.documentElement.dataset.ready) return setTimeout(tick, 60);
+            L.pause(); L.blink(false); L.look(0, 0);
+            // 숨쉬기와 흔들림까지 0 으로 둔 상태
+            L.pose({ ax: 0, ay: 0, az: 0, bx: 0, by: 0, breath: 0, gx: 0, gy: 0, swayL: 0, swayR: 0, tipL: 0, tipR: 0, swayY: 0 });
+            L.advance(1 / 60);
+            const b = cv('b').getContext('2d', { willReadFrequently: true });
+            b.fillStyle = `rgb(${BG})`;
+            b.fillRect(0, 0, CROP.w, CROP.h);
+            b.drawImage(live.contentDocument.getElementById('canvas'), 0, 0, CROP.w, CROP.h);
+            const da = a.getImageData(0, 0, CROP.w, CROP.h).data;
+            const db = b.getImageData(0, 0, CROP.w, CROP.h).data;
+            const c = cv('c').getContext('2d');
+            const out = c.createImageData(CROP.w, CROP.h);
+            let inside = 0, insideDiff = 0, insideMax = 0, sum = 0;
+            for (let i = 0; i < CROP.w * CROP.h; i += 1) {
+              const e = Math.max(Math.abs(da[i * 4] - db[i * 4]), Math.abs(da[i * 4 + 1] - db[i * 4 + 1]), Math.abs(da[i * 4 + 2] - db[i * 4 + 2]));
+              out.data[i * 4] = out.data[i * 4 + 1] = out.data[i * 4 + 2] = 255 - Math.min(255, e * 8);
+              out.data[i * 4 + 3] = 255;
+              // 그림 안쪽(시트에서 완전히 불투명한 곳)만 센다. 바깥 윤곽은 투명도를 다듬어서 조금 다르다.
+              const px = (i % CROP.w) + CROP.x + 0.5;
+              const py = Math.floor(i / CROP.w) + CROP.y + 0.5;
+              if (alpha[i * 4 + 3] >= 250 && !skip(px, py) && !skip(px - 5, py) && !skip(px + 5, py) && !skip(px, py - 5) && !skip(px, py + 5)) {
+                inside += 1;
+                sum += e;
+                if (e > 6) insideDiff += 1;
+                insideMax = Math.max(insideMax, e);
+              }
+            }
+            c.putImageData(out, 0, 0);
+            window.result = { inside, differing: insideDiff, percentSame: Number((100 - (insideDiff / inside) * 100).toFixed(2)), meanDiff: Number((sum / inside).toFixed(3)), maxDiff: insideMax };
+            document.title = 'ready';
+          };
+          tick();
+        };
+      };
+      img.src = '../art/art-sheet.png';
+    </script>
+  </body>
+</html>

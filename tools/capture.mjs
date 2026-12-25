@@ -1,105 +1,16 @@
 // README 에 넣을 화면과 시연 gif 를 헤드리스 크롬으로 찍는다. 외부 패키지 없이 Node 22 의 WebSocket 과 zlib 만 쓴다.
-// 사용: (다른 터미널에서) python3 -m http.server 4356 --bind 127.0.0.1
+// 사용: (다른 터미널에서, 저장소 폴더에서) python3 -m http.server 4356 --bind 127.0.0.1
 //       node tools/capture.mjs shots   → docs/screenshots/*.jpg
 //       node tools/capture.mjs gif     → docs/demo.gif
-//       node tools/capture.mjs nogl    → WebGL 을 끈 크롬에서 안내문이 보이는지 확인
-//       node tools/capture.mjs check   → 불러오는 주소, 콘솔 오류, 움직임 줄이기 설정 확인
-import { spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
+//       node tools/capture.mjs nogl    → WebGL 을 끈 크롬에서 안내문과 정지 그림이 보이는지 확인
+//       node tools/capture.mjs check   → 불러오는 주소, 콘솔 오류, 움직임 줄이기 설정, 원화와의 대조
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
+import { ORIGIN, launch, sleep } from './chrome.mjs';
 
-const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const BASE = process.env.BASE ?? 'http://127.0.0.1:4356/index.html';
-// 앞서 띄운 크롬이 아직 닫히는 중이어도 겹치지 않게 실행할 때마다 포트를 달리한다.
-const PORT = 9300 + Math.floor(Math.random() * 600);
 const root = new URL('..', import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function launch(width, height, scale = 1, flags = []) {
-  const dir = mkdtempSync(join(tmpdir(), 'lc-chrome-'));
-  const proc = spawn(CHROME, [
-    '--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${dir}`, '--hide-scrollbars', '--mute-audio',
-    '--no-first-run', '--disable-extensions', `--window-size=${width},${height}`, `--force-device-scale-factor=${scale}`, ...flags, 'about:blank',
-  ], { stdio: 'ignore' });
-  // 도중에 오류로 끝나도 크롬이 남지 않게 한다.
-  process.on('exit', () => proc.kill());
-  let target = null;
-  for (let i = 0; i < 50 && !target; i += 1) {
-    await sleep(200);
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
-      target = list.find((t) => t.type === 'page');
-    } catch {
-      // 아직 뜨는 중
-    }
-  }
-  if (!target) throw new Error('크롬에 연결하지 못했습니다');
-  const ws = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((r) => ws.addEventListener('open', r, { once: true }));
-  let id = 0;
-  const waiting = new Map();
-  const errors = [];
-  let onRequest = null;
-  let loaded = false;
-  ws.addEventListener('message', (e) => {
-    const msg = JSON.parse(e.data);
-    if (msg.id && waiting.has(msg.id)) {
-      waiting.get(msg.id)(msg);
-      waiting.delete(msg.id);
-    }
-    if (msg.method === 'Page.loadEventFired') loaded = true;
-    if (msg.method === 'Network.requestWillBeSent' && onRequest) onRequest(msg.params.request.url);
-    if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description ?? msg.params.exceptionDetails.text);
-    if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') errors.push(msg.params.args.map((a) => a.value ?? a.description).join(' '));
-  });
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    id += 1;
-    waiting.set(id, (msg) => (msg.error ? reject(new Error(`${method}: ${msg.error.message}`)) : resolve(msg.result)));
-    ws.send(JSON.stringify({ id, method, params }));
-  });
-  await send('Page.enable');
-  await send('Runtime.enable');
-  const size = async (w, h, s = scale) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: s, mobile: false });
-  await size(width, height);
-  return {
-    send,
-    size,
-    errors,
-    onRequest(fn) {
-      onRequest = fn;
-    },
-    async open(query = '') {
-      loaded = false;
-      await send('Page.navigate', { url: BASE + query });
-      // 새 문서가 다 뜨고 준비될 때까지 기다린다.
-      for (let i = 0; i < 60; i += 1) {
-        await sleep(200);
-        if (!loaded) continue;
-        try {
-          const r = await send('Runtime.evaluate', { expression: "typeof window.liveCharacter === 'object'", returnByValue: true });
-          if (r.result.value === true) break;
-        } catch {
-          // 페이지가 바뀌는 중
-        }
-      }
-      await sleep(300);
-    },
-    async run(code) {
-      const r = await send('Runtime.evaluate', { expression: `(async () => { ${code} })()`, awaitPromise: true, returnByValue: true });
-      if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
-      return r.result.value;
-    },
-    async shot(format = 'png') {
-      return Buffer.from((await send('Page.captureScreenshot', { format, quality: 90 })).data, 'base64');
-    },
-    close() {
-      ws.close();
-      proc.kill();
-    },
-  };
-}
 
 // ───── PNG 풀기(8비트 RGB/RGBA, 인터레이스 없음)
 function decodePng(buf) {
@@ -267,76 +178,74 @@ const mode = process.argv[2];
 if (mode === 'shots') {
   const dir = join(root, 'docs/screenshots');
   mkdirSync(dir, { recursive: true });
-  const b = await launch(440, 760, 1);
+  const b = await launch(560, 628, 1);
   const save = async (name) => writeFileSync(join(dir, `${name}.jpg`), await b.shot('jpeg'));
 
-  // 네 방향
-  await b.open('?ui=0&q=0');
-  for (const v of ['front', 'left', 'right', 'back']) {
-    await b.run(`${READY} L.setView('${v}', true); L.advance(1.2);`);
-    await save(`view-${v}`);
-  }
+  await b.open('index.html?ui=0');
+  await b.run(`${READY} L.advance(1.0);`);
+  await save('rest');
   // 표정
-  await b.size(480, 480);
-  await b.open('?ui=0&q=0&zoom=bust');
+  await b.size(440, 440);
+  await b.open('index.html?ui=0&zoom=face');
   for (const f of ['normal', 'happy', 'surprised', 'sad', 'angry', 'blink']) {
     await b.run(`${READY} L.setFace('${f}'); L.advance(1.2);`);
     await save(`face-${f}`);
   }
-  // 모션
-  await b.size(480, 640);
-  const motions = { wave: 1.5, nod: 0.62, tilt: 1.3, jump: 1.3, surprised: 0.8, sad: 1.7, angry: 1.0, wink: 1.0, spin: 1.05, curtsy: 1.8 };
+  // 모션: 가장 큰 동작이 나오는 때
+  await b.size(440, 500);
+  const motions = { shake: 0.75, nod: 0.5, tilt: 1.1, jump: 0.4, surprised: 0.3, sad: 1.4, angry: 1.2, wink: 0.8, sway: 1.2, bow: 1.2 };
   for (const [id, t] of Object.entries(motions)) {
-    await b.open('?ui=0&q=0');
-    await b.run(`${READY} L.advance(0.8); L.play('${id}'); L.advance(${t});`);
+    await b.open('index.html?ui=0');
+    await b.run(`${READY} L.advance(0.5); L.play('${id}'); L.advance(${t});`);
     await save(`motion-${id}`);
   }
   // 포인터를 따라 보기
-  await b.size(480, 480);
-  await b.open('?ui=0&q=0&zoom=half');
-  for (const [name, x, y] of [['look-left', -1, 0.6], ['look-right', 1, -0.5]]) {
+  await b.open('index.html?ui=0');
+  for (const [name, x, y] of [['look-left', -1, 0.5], ['look-right', 1, -0.4]]) {
     await b.run(`${READY} L.look(${x}, ${y}); L.advance(1.6);`);
     await save(name);
   }
   // 화면 구성
-  await b.size(1118, 628);
-  await b.open('?q=0');
-  await b.run(`${READY} L.advance(1.0);`);
-  await save('layout-wide');
-  await b.size(375, 812, 2);
-  await b.open('?q=0');
-  await b.run(`${READY} L.advance(1.0);`);
-  await save('layout-tall');
-  await b.size(328, 328, 2);
-  await b.open('?q=0');
-  await b.run(`${READY} L.advance(1.0);`);
-  await save('layout-card');
-  await b.size(333, 186, 2);
-  await b.open('?q=0');
-  await b.run(`${READY} L.advance(1.0);`);
-  await save('layout-small');
+  for (const [name, w, h, s] of [['layout-wide', 1118, 628, 1], ['layout-tall', 375, 812, 2], ['layout-card', 328, 328, 2], ['layout-small', 333, 186, 2]]) {
+    await b.size(w, h, s);
+    await b.open('index.html');
+    await b.run(`${READY} L.advance(1.0);`);
+    await save(name);
+  }
+  // 원화와 나란히
+  await b.size(1350, 556, 1);
+  await b.open('tools/identity.html');
+  await save('identity');
+  console.log('원화와의 대조:', await b.run('return JSON.stringify(window.result)'));
+  // 레이어
+  await b.size(1340, 1100, 1);
+  await b.open('tools/cut.html?show=body,under,face,eyes,hair,orn');
+  await save('layers');
   if (b.errors.length) console.log('콘솔 오류:', b.errors);
   b.close();
   console.log('docs/screenshots 에 저장했습니다');
 } else if (mode === 'gif') {
-  const W = 360;
-  const H = 480;
+  const W = 280;
+  const H = 308;
   const FPS = 10;
   const b = await launch(W, H, 1);
-  await b.open('?ui=0&q=0');
-  await b.run(`${READY} L.advance(1.0);`);
+  await b.open('index.html?ui=0');
+  await b.run(`${READY} L.blink(true); L.advance(0.5);`);
   // [시작 시각, 실행할 코드]
   const script = [
-    [0.0, 'L.look(-0.9, 0.5)'],
-    [0.9, 'L.look(0.9, 0.4)'],
-    [1.8, 'L.look(0.2, -0.7)'],
-    [2.5, 'L.look(0, 0)'],
-    [2.9, "L.play('wave')"],
-    [6.4, "L.play('spin')"],
-    [9.4, "L.play('curtsy')"],
-    [13.3, "L.play('wink')"],
+    [0.0, 'L.look(-0.9, 0.4)'],
+    [1.0, 'L.look(0.9, 0.5)'],
+    [2.0, 'L.look(0.3, -0.8)'],
+    [2.8, 'L.look(0, 0)'],
+    [3.3, "L.play('shake')"],
+    [5.3, "L.play('tilt')"],
+    [7.7, "L.play('jump')"],
+    [9.4, "L.play('wink')"],
+    [11.3, "L.setFace('surprised')"],
+    [12.3, "L.setFace('sad')"],
+    [13.3, "L.setFace('normal'); L.play('bow')"],
   ];
-  const total = 16.0;
+  const total = 15.5;
   const frames = [];
   let cursor = 0;
   for (let i = 0; i < total * FPS; i += 1) {
@@ -350,13 +259,14 @@ if (mode === 'shots') {
     frames.push(png.rgb);
   }
   b.close();
-  const gif = encodeGif(frames, W, H, 100 / FPS);
+  const gif = encodeGif(frames, W, H, Math.round(100 / FPS));
   writeFileSync(join(root, 'docs/demo.gif'), gif);
   console.log(`docs/demo.gif ${frames.length}프레임 ${(gif.length / 1048576).toFixed(2)}MB`);
 } else if (mode === 'nogl') {
   const b = await launch(640, 400, 1, ['--disable-gpu', '--disable-3d-apis']);
-  await b.open('');
-  const info = await b.run("const n = document.getElementById('nogl'); return { shown: !n.hidden, text: n.textContent, api: typeof window.liveCharacter };");
+  await b.open('index.html');
+  await sleep(800);
+  const info = await b.run("const n = document.getElementById('nogl'); const c = document.getElementById('canvas'); const d = c.getContext('2d') ? c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data : [0, 0, 0, 0]; return { shown: !n.hidden, text: n.textContent, stillDrawn: d[3] > 0 };");
   console.log(info);
   writeFileSync(join(tmpdir(), 'live-character-nogl.png'), await b.shot());
   b.close();
@@ -366,15 +276,19 @@ if (mode === 'shots') {
   const urls = [];
   await b.send('Network.enable');
   b.onRequest((url) => urls.push(url));
-  await b.open('');
+  await b.open('index.html');
   await sleep(1500);
-  const origin = new URL(BASE).origin;
+  const origin = new URL(ORIGIN).origin;
   const outside = urls.filter((u) => !u.startsWith(origin) && !u.startsWith('data:'));
-  const state = await b.run('const L = liveCharacter; return { calm: L.calm, running: L.running, motion: L.motion, zoom: L.zoom, quality: L.quality };');
+  const state = await b.run('const L = liveCharacter; return { calm: L.calm, running: L.running, motion: L.motion, zoom: L.zoom, mesh: L.mesh };');
   await b.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  await b.open('');
+  await b.open('index.html');
   const calm = await b.run('return liveCharacter.calm;');
-  console.log({ requests: urls.length, outside, errors: b.errors, state, calmWhenReduced: calm });
+  await b.send('Emulation.setEmulatedMedia', { features: [] });
+  await b.size(1350, 556, 1);
+  await b.open('tools/identity.html');
+  const identity = JSON.parse(await b.run('return JSON.stringify(window.result)'));
+  console.log({ requests: urls.length, outside, errors: b.errors, state, calmWhenReduced: calm, identity });
   b.close();
 } else {
   console.log('사용: node tools/capture.mjs shots | gif | nogl | check');

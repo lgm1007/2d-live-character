@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>여러 상태를 한 화면에</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { margin: 0; background: #fff; font: 11px ui-monospace, monospace; }
+      .grid { display: flex; flex-wrap: wrap; gap: 2px; }
+      figure { margin: 0; position: relative; }
+      figcaption { position: absolute; left: 4px; top: 2px; color: #a04; }
+      iframe { display: block; border: 0; }
+    </style>
+  </head>
+  <body>
+    <div class="grid" id="grid"></div>
+    <script>
+      // ?w=372&h=420&zoom=bust&set=faces|motions|look|<이름:코드;...>
+      // 코드는 L(liveCharacter)을 쓰는 자바스크립트. 예: set=a:L.setFace('sad');b:L.look(1,0)
+      const p = new URLSearchParams(location.search);
+      const w = Number(p.get('w') ?? 372), h = Number(p.get('h') ?? 420);
+      const SETS = {
+        faces: ['normal', 'happy', 'surprised', 'sad', 'angry', 'blink'].map((id) => [id, `L.setFace('${id}')`]),
+        look: [['left', 'L.look(-1,0)'], ['right', 'L.look(1,0)'], ['up', 'L.look(0,1)'], ['down', 'L.look(0,-1)'], ['ul', 'L.look(-1,1)'], ['dr', 'L.look(1,-1)']],
+        motions: ['shake', 'nod', 'tilt', 'jump', 'surprised', 'sad', 'angry', 'wink', 'sway', 'bow'].map((id) => [id, `L.play('${id}'); L.advance(L.motions.find((m) => m.id === '${id}').duration * ${p.get('k') ?? 0.45}); 0`]),
+      };
+      const set = SETS[p.get('set') ?? 'faces'] ?? p.get('set').split(';').map((s) => [s.slice(0, s.indexOf(':')), s.slice(s.indexOf(':') + 1)]);
+      let left = set.length;
+      for (const [name, code] of set) {
+        const f = document.createElement('figure');
+        const frame = document.createElement('iframe');
+        frame.width = w; frame.height = h;
+        frame.src = `../index.html?ui=0&zoom=${p.get('zoom') ?? 'bust'}`;
+        const cap = document.createElement('figcaption');
+        cap.textContent = name;
+        f.append(frame, cap);
+        document.getElementById('grid').append(f);
+        frame.onload = () => {
+          const tick = () => {
+            const L = frame.contentWindow.liveCharacter;
+            if (!L || !frame.contentDocument.documentElement.dataset.ready) return setTimeout(tick, 60);
+            L.pause(); L.blink(false);
+            new Function('L', code)(L);
+            L.advance(1.2);
+            left -= 1;
+            if (!left) document.title = 'ready';
+          };
+          tick();
+        };
+      }
+    </script>
+  </body>
+</html>

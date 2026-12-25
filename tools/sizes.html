@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>틀 크기별 모습</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { margin: 0; background: #666; }
+      .wrap { zoom: 0.62; display: flex; flex-wrap: wrap; gap: 12px; padding: 12px; align-items: flex-start; }
+      iframe { display: block; border: 0; background: #fff; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap" id="wrap"></div>
+    <script>
+      // ground 가 띄우는 틀 크기 네 가지를 한 화면에 놓는다.
+      const sizes = [[1118, 628], [375, 812], [328, 328], [333, 186]];
+      let left = sizes.length;
+      for (const [w, h] of sizes) {
+        const f = document.createElement('iframe');
+        f.width = w; f.height = h;
+        f.src = '../index.html' + location.search;
+        f.onload = () => {
+          const tick = () => {
+            if (!f.contentDocument.documentElement.dataset.ready) return setTimeout(tick, 60);
+            left -= 1;
+            if (!left) setTimeout(() => { document.title = 'ready'; }, 400);
+          };
+          tick();
+        };
+        document.getElementById('wrap').append(f);
+      }
+    </script>
+  </body>
+</html>

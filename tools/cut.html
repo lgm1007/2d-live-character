@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>원화를 레이어로 자르기</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { margin: 0; background: #777; font: 11px ui-monospace, monospace; color: #fff; }
+      .row { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; }
+      figure { margin: 0; }
+      canvas { display: block; background: repeating-conic-gradient(#8a8 0% 25%, #9b9 0% 50%) 0 0 / 16px 16px; }
+    </style>
+  </head>
+  <body>
+    <div class="row" id="row"></div>
+    <script type="module">
+      // 원화 시트의 상반신 그림을 움직임 단위(몸, 얼굴, 머리카락, 머리 장식)로 나눈다.
+      // 레이어마다 위 레이어에 가려진 자리를 주변 색으로 메워서, 위 레이어가 움직여도 구멍이 나지 않게 한다.
+      // 사용: node tools/cut.mjs  (이 페이지를 헤드리스 크롬으로 열어 src/art/*.png 를 쓴다)
+      import { CROP, POLY, cut } from './cut.js';
+
+      const p = new URLSearchParams(location.search);
+      const show = (p.get('show') ?? 'mask,body,under,face,hair,orn,all,diff').split(',');
+      const img = new Image();
+      img.onload = () => {
+        const src = document.createElement('canvas');
+        src.width = CROP.w; src.height = CROP.h;
+        const s = src.getContext('2d', { willReadFrequently: true });
+        s.drawImage(img, -CROP.x, -CROP.y);
+        const out = cut(s.getImageData(0, 0, CROP.w, CROP.h));
+        const row = document.getElementById('row');
+        const add = (name, data) => {
+          const c = document.createElement('canvas');
+          c.width = CROP.w; c.height = CROP.h;
+          c.getContext('2d').putImageData(data, 0, 0);
+          if (show.includes(name)) {
+            const f = document.createElement('figure');
+            f.append(c, name);
+            row.append(f);
+          }
+          return c;
+        };
+        const urls = {};
+        for (const [name, data] of Object.entries(out.layers)) urls[name] = add(name, data).toDataURL('image/png');
+        add('mask', out.debug.mask);
+        add('all', out.debug.all);
+        add('diff', out.debug.diff);
+        window.result = { stats: out.stats };
+        window.layers = urls;
+        document.title = 'ready';
+      };
+      img.src = '../art/art-sheet.png';
+    </script>
+  </body>
+</html>

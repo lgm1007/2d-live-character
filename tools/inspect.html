@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>원화 살펴보기</title>
+    <link rel="icon" href="data:," />
+    <style>body { margin: 0; background: #888; } canvas { display: block; image-rendering: pixelated; }</style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script>
+      // ?img=art-sheet.png&x=&y=&w=&h=&k=2&bg=%23ffffff&mode=rgb|alpha|flat&grid=50
+      const p = new URLSearchParams(location.search);
+      const n = (k, d) => Number(p.get(k) ?? d);
+      const img = new Image();
+      img.onload = () => {
+        const x = n('x', 0), y = n('y', 0), w = n('w', img.width), h = n('h', img.height), k = n('k', 1);
+        const src = document.createElement('canvas');
+        src.width = w; src.height = h;
+        const s = src.getContext('2d', { willReadFrequently: true });
+        s.drawImage(img, -x, -y);
+        const im = s.getImageData(0, 0, w, h);
+        const d = im.data;
+        const mode = p.get('mode') ?? 'rgb';
+        let amin = 255, zero = 0, part = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const a = d[i + 3];
+          amin = Math.min(amin, a);
+          if (a === 0) zero += 1; else if (a < 255) part += 1;
+          if (mode === 'alpha') { d[i] = d[i + 1] = d[i + 2] = a; d[i + 3] = 255; }
+          if (mode === 'flat') d[i + 3] = 255;
+        }
+        s.putImageData(im, 0, 0);
+        const c = document.getElementById('c');
+        c.width = w * k; c.height = h * k;
+        const g = c.getContext('2d');
+        g.fillStyle = p.get('bg') ?? '#ffffff';
+        g.fillRect(0, 0, c.width, c.height);
+        g.imageSmoothingEnabled = k < 3;
+        g.drawImage(src, 0, 0, w * k, h * k);
+        const step = n('grid', 0);
+        if (step) {
+          g.font = '10px monospace';
+          for (let gx = Math.ceil(x / step) * step; gx < x + w; gx += step) { g.fillStyle = 'rgba(255,0,0,.35)'; g.fillRect((gx - x) * k, 0, 1, c.height); g.fillStyle = '#c00'; g.fillText(gx, (gx - x) * k + 2, 10); }
+          for (let gy = Math.ceil(y / step) * step; gy < y + h; gy += step) { g.fillStyle = 'rgba(255,0,0,.35)'; g.fillRect(0, (gy - y) * k, c.width, 1); g.fillStyle = '#c00'; g.fillText(gy, 2, (gy - y) * k - 2); }
+        }
+        window.result = { width: img.width, height: img.height, amin, zero, part, total: w * h };
+        document.title = 'ready';
+      };
+      img.src = '../art/' + (p.get('img') ?? 'art-sheet.png');
+    </script>
+  </body>
+</html>

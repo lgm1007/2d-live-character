@@ -1,0 +1,302 @@
+// 원화 시트에서 상반신 그림을 잘라 레이어로 나누는 계산. 브라우저(tools/cut.html)에서 돈다.
+// 좌표는 모두 시트(art/art-sheet.png)의 화소 자리다.
+
+export const CROP = { x: 352, y: 0, w: 440, h: 524 };
+
+export const POLY = {
+  // 옆에 그려진 전신 그림의 손과 소매가 걸친 자리(상반신 그림의 것이 아니다)
+  cut: [
+    [[352, 366], [355, 382], [358, 400], [362, 412], [374, 434], [384, 449], [400, 452], [418, 462], [424, 500], [424, 524], [352, 524]],
+    [[746, 100], [792, 100], [792, 345], [752, 345], [730, 318], [730, 278], [746, 262]],
+  ],
+  // 옆 그림의 손이 덮은 소매 자리. 주변의 옷 색으로 메운다(원화에 없는 부분).
+  patch: [[384, 449], [400, 452], [418, 462], [424, 500], [424, 524], [378, 524], [370, 492], [373, 462]],
+  // 눈: 속눈썹은 머리카락과 색이 같아서 자리로 가른다.
+  eyeL: [[462, 248], [468, 238], [474, 230], [484, 223], [496, 219.5], [509, 219.5], [521, 223], [530, 228.5], [537, 237], [539, 252], [537, 266], [524, 275], [505, 278], [486, 275], [470, 269], [461, 259]],
+  eyeR: [[588, 214], [592, 208], [600, 201], [610, 194], [616, 186], [621, 190], [631, 190], [641, 193], [650, 200], [657, 207], [660, 213], [656, 222], [653, 237], [639, 248], [617, 250], [599, 247], [588, 233], [585, 220]],
+  // 얼굴: 아래는 턱선 바로 바깥, 위는 넉넉하게 잡는다(머리카락은 색으로 빠진다).
+  face: [[485, 294], [493, 305], [507, 317], [521, 328], [534, 336], [547, 342.5], [560, 346], [572, 349], [584, 350.5], [594, 348], [604, 341], [614, 332], [624, 320], [634, 306], [643, 291], [650, 275], [656, 263], [664, 262], [668, 250], [668, 150], [462, 150], [462, 270]],
+  // 몸: 턱 아래의 목과 옷
+  body: [[352, 318], [792, 318], [792, 524], [352, 524]],
+  // 머리 장식(꽃과 리본)
+  orn: [[625, 45], [700, 40], [762, 90], [770, 200], [762, 285], [700, 285], [676, 200], [655, 140], [625, 110]],
+  // 귀걸이: 머리카락과 함께 움직인다.
+  earrings: [
+    [[462, 287], [484, 287], [491, 300], [491, 314], [462, 314]],
+    [[657, 262], [662, 251], [679, 251], [679, 279], [657, 279]],
+  ],
+};
+
+// 머리카락 색인가(갈색 계열). 옷의 흰색, 리본의 남색, 피부의 밝은 살색은 빠진다.
+function hairColor(r, g, b) {
+  return r > 36 && r < 214 && r - g > 11 && r - g < 72 && b - g > -6 && b - g < 36 && r - b > 4;
+}
+
+function inside(poly, x, y) {
+  let hit = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i, i += 1) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+}
+
+export { inside };
+
+export function cut(image) {
+  const { width: W, height: H, data } = image;
+  const N = W * H;
+  const polyMask = (poly) => {
+    const m = new Uint8Array(N);
+    const list = Array.isArray(poly[0][0]) ? poly : [poly];
+    for (const one of list) {
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (const [x, y] of one) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      for (let y = Math.max(0, Math.floor(y0 - CROP.y)); y <= Math.min(H - 1, Math.ceil(y1 - CROP.y)); y += 1) {
+        for (let x = Math.max(0, Math.floor(x0 - CROP.x)); x <= Math.min(W - 1, Math.ceil(x1 - CROP.x)); x += 1) {
+          if (inside(one, x + CROP.x + 0.5, y + CROP.y + 0.5)) m[y * W + x] = 1;
+        }
+      }
+    }
+    return m;
+  };
+  // 번갈아 4방향과 8방향으로 넓혀 둥근 꼴에 가깝게 한다.
+  const grow = (m, r, value = 1) => {
+    let cur = m;
+    for (let k = 0; k < r; k += 1) {
+      const next = Uint8Array.from(cur);
+      const diag = k % 2 === 1;
+      for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+        const i = y * W + x;
+        if (cur[i] === value) continue;
+        let hit = (x > 0 && cur[i - 1] === value) || (x < W - 1 && cur[i + 1] === value) || (y > 0 && cur[i - W] === value) || (y < H - 1 && cur[i + W] === value);
+        if (!hit && diag) hit = (x > 0 && y > 0 && cur[i - W - 1] === value) || (x < W - 1 && y > 0 && cur[i - W + 1] === value) || (x > 0 && y < H - 1 && cur[i + W - 1] === value) || (x < W - 1 && y < H - 1 && cur[i + W + 1] === value);
+        if (hit) next[i] = value;
+      }
+      cur = next;
+    }
+    return cur;
+  };
+  const dilate = (m, r) => grow(m, r, 1);
+  const erode = (m, r) => grow(m, r, 0);
+  const and = (a, b) => a.map((v, i) => v & b[i]);
+  const not = (a) => a.map((v) => 1 - v);
+  // 가장 큰 덩어리만 남긴다(min 보다 작은 덩어리는 버린다).
+  const components = (m, keep) => {
+    const label = new Int32Array(N);
+    const sizes = [0];
+    const stack = [];
+    for (let s = 0; s < N; s += 1) {
+      if (!m[s] || label[s]) continue;
+      const id = sizes.length;
+      let size = 0;
+      stack.push(s);
+      label[s] = id;
+      while (stack.length) {
+        const i = stack.pop();
+        size += 1;
+        const x = i % W;
+        for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) {
+          if (j >= 0 && j < N && m[j] && !label[j]) { label[j] = id; stack.push(j); }
+        }
+      }
+      sizes.push(size);
+    }
+    const out = new Uint8Array(N);
+    const biggest = sizes.indexOf(Math.max(...sizes));
+    for (let i = 0; i < N; i += 1) if (label[i] && (keep === 'biggest' ? label[i] === biggest : sizes[label[i]] >= keep)) out[i] = 1;
+    return out;
+  };
+
+  const upperOf = (a, b) => a.map((v, i) => v | b[i]);
+
+  // 1. 그림의 바깥 윤곽. 시트에 들어 있는 투명도를 쓰고, 옆 그림이 걸친 자리는 뺀다.
+  const alpha = new Uint8Array(N);
+  const cutMask = polyMask(POLY.cut);
+  for (let i = 0; i < N; i += 1) {
+    const a = cutMask[i] ? 0 : data[i * 4 + 3];
+    alpha[i] = Math.round(Math.min(1, Math.max(0, (a - 10) / 222)) * 255);
+  }
+  // 잘라낸 자리의 가장자리는 계단이 지지 않게 몇 화소에 걸쳐 흐리게 한다.
+  let ring = cutMask;
+  for (let k = 1; k <= 4; k += 1) {
+    const next = dilate(ring, 1);
+    for (let i = 0; i < N; i += 1) if (next[i] && !ring[i]) alpha[i] = Math.round((alpha[i] * k) / 5);
+    ring = next;
+  }
+  const solid = components(alpha.map((a) => (a > 96 ? 1 : 0)), 'biggest');
+  const figure = dilate(solid, 3);
+  for (let i = 0; i < N; i += 1) if (!figure[i]) alpha[i] = 0;
+  const patch = polyMask(POLY.patch);
+  for (let i = 0; i < N; i += 1) if (patch[i]) alpha[i] = 255;
+  const A = alpha.map((a, i) => (a > 20 && !patch[i] ? 1 : 0));
+
+  // 2. 머리카락 색. 가는 선(턱선, 눈썹, 옷의 윤곽선)은 열림 연산으로 떨어낸다.
+  const hc = new Uint8Array(N);
+  for (let i = 0; i < N; i += 1) hc[i] = A[i] && hairColor(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) ? 1 : 0;
+  const eyes = polyMask([POLY.eyeL, POLY.eyeR]);
+  let hair = components(and(dilate(erode(hc, 2), 3), hc), 200);
+
+  // 2-1. 눈. 눈 자리 안에서 속눈썹(아주 어두운 색), 눈동자(보랏빛), 그 선에 둘러싸인 흰자만 뗀다.
+  // 같은 자리에 걸친 앞머리(중간 밝기의 갈색)와 살색은 건드리지 않는다.
+  const dark = new Uint8Array(N);
+  for (let i = 0; i < N; i += 1) {
+    if (!eyes[i] || !A[i]) continue;
+    const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    if (lum < 80 || (b - g > 26 && r - g > 12 && lum < 232)) dark[i] = 1;
+  }
+  const lashes = components(dilate(dark, 1), 150);
+  for (let i = 0; i < N; i += 1) if (!lashes[i]) dark[i] = 0;
+  const wall = dilate(dark, 4);
+  const outside = new Uint8Array(N);
+  const queue = [];
+  for (let i = 0; i < N; i += 1) {
+    if (!eyes[i] || wall[i]) continue;
+    if (!eyes[i - 1] || !eyes[i + 1] || !eyes[i - W] || !eyes[i + W]) { outside[i] = 1; queue.push(i); }
+  }
+  while (queue.length) {
+    const i = queue.pop();
+    for (const j of [i - 1, i + 1, i - W, i + W]) if (j >= 0 && j < N && eyes[j] && !wall[j] && !outside[j]) { outside[j] = 1; queue.push(j); }
+  }
+  const enclosed = new Uint8Array(N);
+  for (let i = 0; i < N; i += 1) enclosed[i] = eyes[i] && !outside[i] ? 1 : 0;
+  const core = and(dilate(upperOf(dark, erode(enclosed, 4)), 1), eyes);
+  // 속눈썹은 머리카락과 색이 같아서 그 가장자리가 머리카락으로 읽힌다. 큰 머리카락 덩어리와 떨어진 조각은 버린다.
+  hair = components(and(hair, not(core)), 400);
+  // 눈 바로 둘레에서는 한두 화소 굵기의 머리카락 조각도 버린다(속눈썹의 흐린 가장자리가 점처럼 남지 않게).
+  const around = dilate(core, 8);
+  const thick = dilate(erode(hair, 1), 1);
+  for (let i = 0; i < N; i += 1) if (around[i] && hair[i] && !thick[i]) hair[i] = 0;
+  // 속눈썹 둘레의 살색 몇 화소도 눈과 함께 뗀다(선의 흐린 가장자리가 얼굴에 남지 않게).
+  const eyeOnly = and(upperOf(core, and(dilate(core, 6), not(hair))), A);
+
+  // 3. 머리 장식, 얼굴, 몸. 나머지는 모두 머리카락이다.
+  const orn = components(and(and(polyMask(POLY.orn), not(hair)), A), 40);
+  let face = and(and(and(polyMask(POLY.face), not(hair)), not(orn)), A);
+  face = components(upperOf(face, eyeOnly), 'biggest');
+  const earrings = and(polyMask(POLY.earrings), A);
+  face = and(face, not(earrings));
+  const skin = and(face, not(eyeOnly));
+  let body = and(and(and(and(polyMask(POLY.body), not(hair)), not(face)), not(orn)), A);
+  body = and(components(body, 60), not(earrings));
+  const hairAll = new Uint8Array(N);
+  for (let i = 0; i < N; i += 1) hairAll[i] = A[i] && !face[i] && !orn[i] && !body[i] ? 1 : 0;
+
+  // 4. 가려진 자리 메우기: 아는 색을 이웃으로 한 화소씩 번지게 한 뒤 고르게 편다.
+  const layer = (own, under, reach, o = {}) => {
+    const out = new ImageData(W, H);
+    const target = reach > 0 ? and(dilate(own, reach), under) : new Uint8Array(N);
+    if (o.extra) for (let i = 0; i < N; i += 1) target[i] |= o.extra[i];
+    // 번지는 색. 경계의 화소는 위 레이어의 색(윤곽선)이 섞여 있으므로 출발점에서 빼고, 안쪽 색이 그 자리부터 번지게 한다.
+    const seed = reach > 0 ? erode(own, 2) : Uint8Array.from(own);
+    if (o.seed) for (let i = 0; i < N; i += 1) if (seed[i] && !o.seed(data[i * 4], data[i * 4 + 1], data[i * 4 + 2])) seed[i] = 0;
+    const rgb = new Float32Array(N * 3);
+    for (let i = 0; i < N; i += 1) if (seed[i]) { rgb[i * 3] = data[i * 4]; rgb[i * 3 + 1] = data[i * 4 + 1]; rgb[i * 3 + 2] = data[i * 4 + 2]; }
+    const filled = Uint8Array.from(seed);
+    for (let pass = 0; pass < reach + 60; pass += 1) {
+      const add = [];
+      for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+        const i = y * W + x;
+        if (filled[i] || !(target[i] || own[i])) continue;
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+          const xx = x + dx, yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+          const j = yy * W + xx;
+          if (!filled[j]) continue;
+          const w = dx && dy ? 0.7 : 1;
+          r += rgb[j * 3] * w; g += rgb[j * 3 + 1] * w; b += rgb[j * 3 + 2] * w; n += w;
+        }
+        if (n > 0) add.push([i, r / n, g / n, b / n]);
+      }
+      if (!add.length) break;
+      for (const [i, r, g, b] of add) { filled[i] = 1; rgb[i * 3] = r; rgb[i * 3 + 1] = g; rgb[i * 3 + 2] = b; }
+    }
+    for (let pass = 0; pass < (o.smooth ?? 14); pass += 1) {
+      const next = Float32Array.from(rgb);
+      for (let y = 1; y < H - 1; y += 1) for (let x = 1; x < W - 1; x += 1) {
+        const i = y * W + x;
+        if (own[i] || !target[i] || !filled[i]) continue;
+        let r = 0, g = 0, b = 0, n = 0;
+        for (const j of [i - 1, i + 1, i - W, i + W, i]) if (filled[j]) { r += rgb[j * 3]; g += rgb[j * 3 + 1]; b += rgb[j * 3 + 2]; n += 1; }
+        next[i * 3] = r / n; next[i * 3 + 1] = g / n; next[i * 3 + 2] = b / n;
+      }
+      rgb.set(next);
+    }
+    for (let i = 0; i < N; i += 1) if (own[i]) { rgb[i * 3] = data[i * 4]; rgb[i * 3 + 1] = data[i * 4 + 1]; rgb[i * 3 + 2] = data[i * 4 + 2]; }
+    for (let i = 0; i < N; i += 1) {
+      const on = own[i] || (target[i] && filled[i]);
+      out.data[i * 4] = rgb[i * 3];
+      out.data[i * 4 + 1] = rgb[i * 3 + 1];
+      out.data[i * 4 + 2] = rgb[i * 3 + 2];
+      out.data[i * 4 + 3] = on ? alpha[i] : 0;
+    }
+    return out;
+  };
+  const upper = (...masks) => { const m = new Uint8Array(N); for (const one of masks) for (let i = 0; i < N; i += 1) m[i] |= one[i]; return m; };
+  // 눈 둘레에서는 머리카락의 가장자리를 흐리게 한다. 눈을 감으면 속눈썹이 덮고 있던 자리에 살색이 드러나는데,
+  // 그 경계가 계단처럼 보이지 않게 하려는 것이다. 눈을 뜬 원래 상태에서는 그 밑이 어두운 속눈썹이라 달라지지 않는다.
+  const nearEye = dilate(eyeOnly, 5);
+  const hairEdge = and(and(dilate(hairAll, 3), nearEye), not(hairAll));
+  const soften = (out, own) => {
+    let m = Float32Array.from(own);
+    for (let pass = 0; pass < 2; pass += 1) {
+      const next = Float32Array.from(m);
+      for (let y = 1; y < H - 1; y += 1) for (let x = 1; x < W - 1; x += 1) {
+        const i = y * W + x;
+        if (!nearEye[i]) continue;
+        let sum = 0;
+        for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) sum += m[i + dy * W + dx];
+        next[i] = sum / 9;
+      }
+      m = next;
+    }
+    // 머리카락 자신의 화소는 그대로 두고, 속눈썹이 있던 자리로만 흐린 가장자리를 낸다(어두운 색 위라 원화와 차이가 거의 없다).
+    for (let i = 0; i < N; i += 1) if (hairEdge[i]) out.data[i * 4 + 3] = core[i] ? Math.round(m[i] * alpha[i]) : 0;
+    return out;
+  };
+  const layers = {
+    body: layer(body, upper(hairAll, face, orn), 28, { extra: patch }),
+    under: layer(hairAll, face, 12),
+    // 앞머리 밑의 얼굴은 살색으로만 메운다(속눈썹이나 윤곽선의 어두운 색이 번지지 않게).
+    face: layer(skin, upper(hairAll, orn), 20, { extra: eyeOnly, seed: (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b > 196 && b - g < 16, smooth: 260 }),
+    eyes: layer(eyeOnly, new Uint8Array(N), 0),
+    hair: soften(layer(hairAll, orn, 12, { extra: hairEdge }), hairAll),
+    orn: layer(orn, new Uint8Array(N), 0),
+  };
+
+  // 5. 확인용: 부위 지도, 다시 겹친 그림, 원화와의 차이
+  const mask = new ImageData(W, H);
+  const all = new ImageData(W, H);
+  const diff = new ImageData(W, H);
+  let worst = 0, changed = 0;
+  const tint = (m) => (m === 1 ? [255, 190, 150] : m === 2 ? [120, 80, 60] : m === 3 ? [90, 120, 255] : m === 4 ? [255, 240, 120] : [0, 0, 0]);
+  for (let i = 0; i < N; i += 1) {
+    const cls = face[i] ? 1 : orn[i] ? 4 : body[i] ? 3 : hairAll[i] ? 2 : 0;
+    const t = tint(cls);
+    for (let c = 0; c < 3; c += 1) mask.data[i * 4 + c] = cls ? data[i * 4 + c] * 0.45 + t[c] * 0.55 : 0;
+    mask.data[i * 4 + 3] = cls ? 255 : 0;
+    let col = [255, 255, 255];
+    for (const name of ['body', 'under', 'face', 'eyes', 'hair', 'orn']) {
+      const d = layers[name].data;
+      const a = d[i * 4 + 3] / 255;
+      col = [col[0] * (1 - a) + d[i * 4] * a, col[1] * (1 - a) + d[i * 4 + 1] * a, col[2] * (1 - a) + d[i * 4 + 2] * a];
+    }
+    const a0 = alpha[i] / 255;
+    let e = 0;
+    for (let c = 0; c < 3; c += 1) {
+      all.data[i * 4 + c] = col[c];
+      const want = 255 * (1 - a0) + data[i * 4 + c] * a0;
+      e = Math.max(e, Math.abs(col[c] - want));
+    }
+    all.data[i * 4 + 3] = 255;
+    worst = Math.max(worst, e);
+    if (e > 1.5) changed += 1;
+    diff.data[i * 4] = diff.data[i * 4 + 1] = diff.data[i * 4 + 2] = Math.min(255, e * 16);
+    diff.data[i * 4 + 3] = 255;
+  }
+  const count = (m) => m.reduce((s, v) => s + v, 0);
+  return { layers, debug: { mask, all, diff }, stats: { W, H, worst, changed, face: count(face), hair: count(hairAll), body: count(body), orn: count(orn) } };
+}
