@@ -212,11 +212,6 @@ if (mode === 'shots') {
     await b.run(`${READY} L.advance(1.0);`);
     await save(name);
   }
-  // 원화와 나란히
-  await b.size(1350, 556, 1);
-  await b.open('tools/identity.html');
-  await save('identity');
-  console.log('원화와의 대조:', await b.run('return JSON.stringify(window.result)'));
   // 감은 눈을 시트의 표정 그림과 나란히
   await b.size(1350, 362, 1);
   await b.open('tools/closed.html');
