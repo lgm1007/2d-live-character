@@ -6,6 +6,7 @@
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#fcf1f6" />
     <title>라이브 캐릭터</title>
+    <meta name="description" content="원화 한 장을 레이어로 잘라 움직이는 Live2D 버츄얼 캐릭터. 포인터를 따라 보고, 표정과 모션을 고를 수 있습니다." />
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./styles.css" />
     <!-- 이 시연 페이지에만 필요한 스타일. 캐릭터 틀의 스타일은 styles.css 에 있다. -->
@@ -31,7 +32,7 @@
   </head>
   <body>
     <main class="stage" id="stage">
-      <canvas id="canvas" role="img" aria-label="포인터를 따라 보는 캐릭터"></canvas>
+      <canvas id="canvas" role="img" aria-label="포인터를 따라 보는 Live2D 버츄얼 캐릭터"></canvas>
       <p class="nogl" id="nogl" hidden>이 브라우저에서는 캐릭터가 움직이지 않습니다. WebGL을 지원하는 브라우저에서 열어 주세요.</p>
 
       <!-- 지금 하는 모션. 화면 낭독기는 바뀔 때마다 읽는다. -->
@@ -45,10 +46,6 @@
         <div class="group">
           <h2 class="group-title" id="title-faces">표정</h2>
           <div class="buttons faces" id="faces" role="group" aria-labelledby="title-faces"></div>
-        </div>
-        <div class="group">
-          <h2 class="group-title" id="title-views">보기</h2>
-          <div class="buttons views" id="views" role="group" aria-labelledby="title-views"></div>
         </div>
       </section>
     </main>

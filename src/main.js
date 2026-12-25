@@ -12,10 +12,12 @@ const DPR = [2, 1.5, 1.25, 1, 0.8]; // ?q=0~4: 화면 배율의 상한
 const IDLE_LOOK = 3600; // 포인터가 이만큼 멈춰 있으면(밀리초) 정면을 본다
 
 // 화면에 담는 범위(원화의 화소): 위·아래, 가로 가운데, 좌우 너비의 절반. anchor 가 bottom 이면 그림의 아래를 틀의 아래에 붙인다.
+// 화면에는 언제나 상반신(bust)이 나온다. 나머지 둘은 tools/ 의 확인 도구가 ?zoom= 으로만 쓴다.
 const FRAMES = {
-  bust: { name: '상반신', top: 0, bottom: 500, cx: 216, half: 200, anchor: 'bottom' },
-  face: { name: '얼굴', top: 96, bottom: 392, cx: 212, half: 150, anchor: 'center' },
-  // 원화 전체를 그대로(440×524 틀에서 화소가 일대일로 맞는다). 원화와 대조할 때 쓰고 단추는 없다.
+  bust: { top: 0, bottom: 500, cx: 216, half: 200, anchor: 'bottom' },
+  // 얼굴만 크게(표정을 시트와 대조할 때)
+  face: { top: 96, bottom: 392, cx: 212, half: 150, anchor: 'center' },
+  // 원화 전체를 그대로(440×524 틀에서 화소가 일대일로 맞는다. 원화와 대조할 때)
   art: { top: 0, bottom: 524, cx: 220, half: 220, anchor: 'bottom' },
 };
 
@@ -93,16 +95,6 @@ FACES.forEach((f) => {
   document.getElementById('faces').append(b);
 });
 
-const zoomButtons = new Map();
-for (const id of Object.keys(FRAMES)) {
-  if (!FRAMES[id].name) continue;
-  const b = button(FRAMES[id].name);
-  b.setAttribute('aria-pressed', 'false');
-  b.addEventListener('click', () => setZoom(id));
-  zoomButtons.set(id, b);
-  document.getElementById('views').append(b);
-}
-
 function setFace(id) {
   if (!character.setFace(id)) return false;
   for (const [key, b] of faceButtons) b.setAttribute('aria-pressed', String(key === id));
@@ -146,7 +138,6 @@ function layout() {
   if (sheet) bottom = panel.offsetHeight;
   size = { W, H, right, bottom };
   frameId = userFrame ?? 'bust';
-  for (const [key, b] of zoomButtons) b.setAttribute('aria-pressed', String(key === frameId));
 
   const level = fixedLevel ?? 0;
   const ratio = Math.min(window.devicePixelRatio || 1, DPR[level], Math.sqrt(MAX_PIXELS / (W * H)));
@@ -298,7 +289,6 @@ if ('ResizeObserver' in window) {
 window.liveCharacter = {
   motions: MOTIONS.map((m) => ({ id: m.id, name: m.name, duration: m.dur })),
   faces: FACES.map((f) => ({ id: f.id, name: f.name })),
-  zooms: Object.keys(FRAMES).filter((id) => FRAMES[id].name),
   get motion() {
     return character.motionId;
   },
