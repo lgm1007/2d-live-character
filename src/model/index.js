@@ -3,7 +3,7 @@ import { Mesh } from '../geom.js';
 import { MATERIALS } from './palette.js';
 import { BONES } from './rig.js';
 import { buildHead } from './head.js';
-import { buildHair, hairArt } from './hair.js';
+import { buildHair } from './hair.js';
 import { buildBody } from './body.js';
 import { buildOutfit } from './outfit.js';
 
@@ -21,5 +21,5 @@ export function buildModel() {
     triangles += mesh.idx.length / 3;
     list.push({ name, mesh, material: MATERIALS[name] });
   }
-  return { parts: list, boneCount: BONES.length, triangles, hairArt };
+  return { parts: list, boneCount: BONES.length, triangles };
 }

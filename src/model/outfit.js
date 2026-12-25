@@ -383,11 +383,11 @@ function buildBackBow(parts) {
 function buildHairOrnament(parts) {
   const HEAD = [B.head, 1];
   // 원화의 자리: 귀 위쪽 옆머리. 그림을 입힌 머리카락 면보다 바깥에 둔다.
-  const a = 58 * DEG;
-  const base = headSurface(a, 0.75, 0.045);
-  const hn = headNormal(a, 0.75);
-  // 꽃은 원화처럼 거의 정면을 본다.
-  const face = normalize([hn[0] * 0.35 + 0.15, hn[1] * 0.35 + 0.1, hn[2] * 0.35 + 0.8]);
+  // 새 시트의 자리: 귀 위쪽 옆머리. 정면과 옆 모두에서 꽃이 보이도록 앞과 옆의 사이를 향하게 한다.
+  const a = 68 * DEG;
+  const base = headSurface(a, 0.8, 0.05);
+  const hn = headNormal(a, 0.8);
+  const face = normalize([hn[0] * 0.5 + 0.14, hn[1] * 0.4 + 0.08, hn[2] * 0.5 + 0.62]);
   const right = normalize(cross([0, 1, 0], face));
   const up = cross(face, right);
   // 줄무늬 리본: 꽃 뒤의 고리 둘
@@ -399,8 +399,8 @@ function buildHairOrnament(parts) {
   parts.ribbon.warp = rigid;
   // 고리 둘: 하나는 꽃 위 바깥으로, 하나는 옆으로 뻗어 꽃 뒤에서 보인다.
   // 납작한 띠가 접힌 고리: 하나는 꽃 위 바깥으로, 하나는 옆 아래로 뻗는다.
-  bowLoop(parts.ribbon, K, mixDir(0.86, 0.5, -0.1), out, 0.052, 0.04, 0.008, HEAD, 0.003);
-  bowLoop(parts.ribbon, K, mixDir(0.88, -0.46, -0.1), out, 0.05, 0.038, 0.008, HEAD, -0.003);
+  bowLoop(parts.ribbon, K, mixDir(0.86, 0.5, -0.06), out, 0.062, 0.05, 0.009, HEAD, 0.003);
+  bowLoop(parts.ribbon, K, mixDir(0.88, -0.46, -0.06), out, 0.06, 0.048, 0.009, HEAD, -0.003);
   ball(parts.ribbon, add(K, scale(out, 0.004)), [0.009, 0.01, 0.008], { nu: 10, nv: 6, skin: HEAD });
   // 늘어진 끈 두 가닥
   parts.ribbon.warp = (p) => {

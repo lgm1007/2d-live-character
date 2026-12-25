@@ -165,7 +165,6 @@ uniform vec3 uAlt2;
 uniform vec4 uRamp; // 밝고 어두움이 갈리는 자리, 경계의 폭, 광택의 날카로움, 광택의 세기
 uniform vec4 uLook; // 경계의 붉은 기, 테두리 빛의 세기, 테두리 빛의 폭, 쓰지 않음
 uniform vec4 uHairC; // 머리 가운데의 자리, 윤기 띠의 높이
-uniform sampler2D uHairTex; // 펜선과 채색으로 그린 머리카락
 out vec4 oCol;
 ${SHADOW_FN}
 ${FACE_FN}
@@ -272,7 +271,7 @@ void main() {
     shade = mix(shade, shade * vec3(0.8, 0.74, 0.82), ln * 0.75);
   } else if (uMat == 10) {
     // 꽃잎: 원화처럼 꽃 가운데 쪽이 분홍빛이다.
-    float k = smoothstep(0.72, 0.28, vUV.y) * 0.55;
+    float k = smoothstep(0.66, 0.25, vUV.y) * 0.3;
     base = mix(base, vec3(0.985, 0.80, 0.845), k);
     shade = mix(shade, vec3(0.93, 0.72, 0.79), k);
   } else if (uMat == 7) {
@@ -326,10 +325,10 @@ void main() {
     // 원화의 그늘 면: 묶음의 가장자리와 아래로 말려 들어간 쪽, 목 뒤로 넘어간 머리는 짙다.
     float edgeShade = 1.0 - smoothstep(0.55, 0.92, ao);
     float under = (1.0 - onHead) * smoothstep(0.03, -0.05, hairD.z);
-    col = mix(col, uShade * 0.9, max(edgeShade * 0.7, under * 0.75));
+    col = mix(col, uShade * 0.88, max(edgeShade * 0.9, under * 0.8));
     // 윤기 띠: 묶음마다 높이와 길이가 달라 띠가 끊겨 보인다.
     float c = uHairC.w + (rnd - 0.5) * 0.09;
-    float wide = 0.05 + 0.03 * hash(lockId + 7.3);
+    float wide = 0.06 + 0.035 * hash(lockId + 7.3);
     float d = (el - c) / wide;
     float ring = exp(-d * d) * onHead * facing * smoothstep(0.1, 0.7, lit) * smoothstep(0.3, 0.8, ao);
     float gap = smoothstep(0.02, 0.1, abs(fract(across * 2.0 + rnd) - 0.5));
@@ -358,22 +357,10 @@ void main() {
       if (i == 2 || i == 5) lightLine = max(lightLine, ln * fade);
       else strandLine = max(strandLine, ln * fade * (0.55 + 0.45 * h2));
     }
-    col = mix(col, uShade * 0.66, strandLine * along * vPrm.x * 0.7);
+    col = mix(col, uShade * 0.72, strandLine * along * vPrm.x * 0.42);
     col = mix(col, uSpecCol, lightLine * along * lit * 0.3);
     // 얼굴 가까이 내려온 앞머리 끝에는 살빛이 옅게 비친다.
     col = mix(col, vec3(0.80, 0.62, 0.66), vPrm.w * 0.3);
-  } else if (uMat == 9) {
-    // 그림을 입힌 머리카락: 색과 선은 그림 그대로 쓰고, 머리 덩어리의 둥근 명암만 옅게 얹는다.
-    vec4 t = texture(uHairTex, vUV);
-    float a = clamp((t.a - 0.5) / max(fwidth(t.a), 1e-4) + 0.5, 0.0, 1.0);
-    if (a < 0.25) discard;
-    vec3 c = t.rgb / max(t.a, 0.001);
-    float soft9 = smoothstep(-0.5, 0.6, dot(hairN, L));
-    float under = (1.0 - onHead) * smoothstep(0.03, -0.06, hairD.z);
-    c *= mix(0.9, 1.0, soft9);
-    c = mix(c, c * vec3(0.78, 0.74, 0.8), under * 0.4);
-    oCol = vec4(c, a);
-    return;
   } else if (uMat == 5 || uMat == 8) {
     float sp = pow(max(dot(N, H), 0.0), uRamp.z);
     float spec = smoothstep(0.35, 0.6, sp) * smoothstep(0.0, 0.4, lit + 0.2);

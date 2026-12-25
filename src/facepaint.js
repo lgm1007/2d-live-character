@@ -66,13 +66,13 @@ function drawEye(ctx, lines, e, side) {
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     ctx.clip();
     g = ctx.createLinearGradient(0, cy + ry, 0, cy - ry);
-    // 원화의 홍채를 위에서 아래로 여섯 구간으로 나눠 잰 색
-    g.addColorStop(0, '#6b4763');
-    g.addColorStop(0.26, '#68425f');
-    g.addColorStop(0.46, '#80506d');
-    g.addColorStop(0.64, '#b47494');
-    g.addColorStop(0.84, '#d593b1');
-    g.addColorStop(1, '#cd8dab');
+    // 새 레퍼런스 시트의 눈 확대 그림에서 잰 색(어두운 쪽에서 밝은 쪽으로)
+    g.addColorStop(0, '#5f3a63');
+    g.addColorStop(0.26, '#6f4874');
+    g.addColorStop(0.46, '#8c5d8a');
+    g.addColorStop(0.64, '#b779a8');
+    g.addColorStop(0.84, '#e09fc2');
+    g.addColorStop(1, '#f1b3d1');
     ctx.fillStyle = g;
     ctx.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
     // 위쪽을 덮는 어두운 층
