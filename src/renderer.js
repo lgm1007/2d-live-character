@@ -218,20 +218,23 @@ export class Renderer {
       this.faceTex = [gl.createTexture(), gl.createTexture()];
       this.faceVersion = -1;
       const ext = gl.getExtension('EXT_texture_filter_anisotropic');
-      for (const tex of this.faceTex) {
+      // 0번 자리에는 뼈 행렬이 묶여 있으므로 얼굴 그림은 늘 2번과 3번 자리에서만 다룬다.
+      this.faceTex.forEach((tex, i) => {
+        gl.activeTexture(gl.TEXTURE2 + i);
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, 4);
-      }
+      });
     }
     if (face.canvas && face.version !== this.faceVersion) {
       this.faceVersion = face.version;
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       [face.canvas, face.lines].forEach((canvas, i) => {
+        gl.activeTexture(gl.TEXTURE2 + i);
         gl.bindTexture(gl.TEXTURE_2D, this.faceTex[i]);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
         gl.generateMipmap(gl.TEXTURE_2D);
