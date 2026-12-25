@@ -1,0 +1,53 @@
+// 색과 재질. 색은 레퍼런스 시트의 팔레트를 기준으로 골랐다.
+
+export function hex(code) {
+  const n = parseInt(code.slice(1), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+// type: 0 기본, 1 얼굴, 2 머리카락, 3 치마 무늬, 4 줄무늬 리본, 5 광택, 6 끝에 금색 선이 있는 리본, 7 허리띠, 8 보석
+// ramp: [밝고 어두움이 갈리는 자리, 경계의 폭, 광택의 날카로움, 광택의 세기]
+// look: [경계의 붉은 기, 테두리 빛의 세기, 테두리 빛의 폭, 머리카락 윤기의 자리]
+// line: 외곽선 굵기 배율(0 이면 그리지 않는다)
+function material(o) {
+  return {
+    type: 0,
+    spec: [1, 1, 1],
+    rim: hex('#3a3336'),
+    alt: [0, 0, 0],
+    alt2: [0, 0, 0],
+    ramp: [0.02, 0.13, 24, 0],
+    look: [0, 0.75, 2.6, 0],
+    line: 1,
+    cast: true,
+    ...o,
+  };
+}
+
+const GOLD = hex('#eccb98');
+
+export const MATERIALS = {
+  skin: material({ base: hex('#fff1eb'), shade: hex('#f7cdca'), outline: hex('#a8656f'), ramp: [-0.06, 0.1, 24, 0], look: [1, 0.7, 2.8, 0] }),
+  face: material({ type: 1, base: hex('#fff1eb'), shade: hex('#f7cdca'), outline: hex('#a8656f'), ramp: [-0.3, 0.14, 24, 0], look: [0.6, 0.6, 3, 0], line: 0.8 }),
+  hair: material({ type: 2, base: hex('#86636e'), shade: hex('#634a57'), spec: hex('#c9a3a7'), outline: hex('#3a2832'), ramp: [0.0, 0.2, 0, 0.62], look: [0, 0.8, 2.4, 0.1], rim: hex('#4a3a36'), line: 0.82 }),
+  white: material({ base: hex('#fffaf8'), shade: hex('#e2d5e9'), outline: hex('#9884a4'), ramp: [0.0, 0.17, 24, 0], rim: hex('#141014') }),
+  flower: material({ base: hex('#fffdfb'), shade: hex('#ecdcea'), outline: hex('#b497ad'), ramp: [-0.1, 0.2, 24, 0], rim: hex('#0c0a0c'), line: 0.8 }),
+  navy: material({ base: hex('#5c5075'), shade: hex('#3d3453'), outline: hex('#231b31'), ramp: [0.02, 0.15, 24, 0], rim: hex('#50456a') }),
+  skirt: material({ type: 3, base: hex('#5c5075'), shade: hex('#3d3453'), outline: hex('#231b31'), alt: GOLD, alt2: hex('#a7a5d6'), ramp: [0.02, 0.15, 30, 0], rim: hex('#50456a') }),
+  belt: material({ type: 7, base: hex('#4f4467'), shade: hex('#342b49'), outline: hex('#1f182c'), alt: hex('#a79dc6'), ramp: [0.02, 0.12, 24, 0], rim: hex('#50456a') }),
+  bow: material({ type: 6, base: hex('#4a3e60'), shade: hex('#302744'), outline: hex('#1b1527'), alt: GOLD, ramp: [0.02, 0.13, 24, 0], rim: hex('#584c72') }),
+  lavender: material({ base: hex('#c2c5e8'), shade: hex('#9b97c6'), outline: hex('#5c5484'), ramp: [0.0, 0.17, 24, 0], rim: hex('#1c1a22') }),
+  ribbon: material({ type: 4, base: hex('#a09bca'), shade: hex('#7a74a4'), alt: hex('#6d6698'), alt2: hex('#514b78'), outline: hex('#37304f'), ramp: [0.0, 0.15, 24, 0], rim: hex('#2c2838') }),
+  gold: material({ type: 5, base: hex('#f3d5a2'), shade: hex('#c79d70'), outline: hex('#7b5a46'), ramp: [0.0, 0.12, 18, 0.75], rim: hex('#2a2218'), line: 0.7 }),
+  gem: material({ type: 8, base: hex('#d5e4f8'), shade: hex('#a8b3e2'), alt: hex('#f4cdea'), outline: hex('#7b5a46'), ramp: [-0.1, 0.2, 40, 0.95], line: 0.5 }),
+  shoe: material({ type: 5, base: hex('#53486c'), shade: hex('#322a45'), spec: hex('#efe6fa'), outline: hex('#1d1629'), ramp: [0.02, 0.12, 34, 0.85], rim: hex('#5a4e76') }),
+};
+
+export const STAGE = {
+  top: hex('#efe6f8'),
+  mid: hex('#fcf1f6'),
+  bottom: hex('#f6e3ee'),
+  near: hex('#fbeef4'),
+  far: hex('#f6e3ee'),
+  shadow: hex('#b79cc3'),
+};

@@ -1,0 +1,129 @@
+// 머리와 목, 귀. 머리는 높이마다 단면을 정해 쌓은 곡면이고 눈과 입은 셰이더가 이 면 위에 그린다.
+import { TAU, clamp, cross, normalize, sub, table } from '../math.js';
+import { ball, grid, sweep } from '../geom.js';
+import { B } from './rig.js';
+
+// 얼굴 그림의 자리. 셰이더와 함께 쓴다.
+export const FACE = {
+  zc: -0.012, // 얼굴 둘레를 재는 중심의 z
+  R: 0.09, // 얼굴 둘레의 반지름
+  eyeX: 0.0465,
+  eyeY: 1.3405,
+  eyeR: 0.0268, // 눈 너비의 절반
+  browDY: 0.044,
+  mouthY: 1.2945,
+  noseY: 1.3115,
+};
+
+export const CHIN_Y = 1.268;
+export const CROWN_Y = 1.497;
+const HEIGHT = CROWN_Y - CHIN_Y;
+
+// [높이(0 턱 끝 ~ 1 정수리), 옆 너비의 절반, 앞면의 z, 뒷면의 z, 단면의 모난 정도]
+const SLICES = [
+  [0.0, 0.005, 0.0605, 0.052, 2.0],
+  [0.03, 0.03, 0.0672, 0.038, 2.0],
+  [0.08, 0.0495, 0.0722, 0.02, 2.02],
+  [0.15, 0.0642, 0.0764, -0.006, 2.08],
+  [0.24, 0.0742, 0.0788, -0.042, 2.16],
+  [0.33, 0.0788, 0.0794, -0.073, 2.22],
+  [0.42, 0.0805, 0.0798, -0.09, 2.28],
+  [0.55, 0.0818, 0.0816, -0.099, 2.28],
+  [0.68, 0.0815, 0.0808, -0.1, 2.2],
+  [0.8, 0.0754, 0.073, -0.093, 2.1],
+  [0.9, 0.058, 0.055, -0.074, 2.0],
+  [0.96, 0.0385, 0.0355, -0.051, 2.0],
+  [0.99, 0.0195, 0.0165, -0.03, 2.0],
+  [1.0, 0.0035, 0.0, -0.012, 2.0],
+];
+
+// a: 정면 0 에서 캐릭터의 왼쪽(+X)으로 도는 각, h: 높이 0~1
+export function headPoint(a, h) {
+  const [w, zf, zb, n] = table(SLICES, h);
+  const zc = (zf + zb) / 2;
+  const d = (zf - zb) / 2;
+  const s = Math.sin(a);
+  const c = Math.cos(a);
+  const e = 2 / n;
+  const x = w * Math.sign(s) * Math.abs(s) ** e;
+  let z = zc + d * Math.sign(c) * Math.abs(c) ** e;
+  const y = CHIN_Y + HEIGHT * h;
+  if (c > 0) {
+    // 코: 옆에서 보면 작게 솟고 아래쪽이 더 가파르다.
+    const dy = y - FACE.noseY;
+    const fall = dy > 0 ? 0.0135 : 0.0058;
+    z += 0.0078 * Math.exp(-((x / 0.0082) ** 2) - (dy / fall) ** 2) * Math.min(1, c * 3);
+  }
+  return [x, y, z];
+}
+
+export function headNormal(a, h) {
+  const e = 0.004;
+  const h0 = Math.max(0.002, h - e);
+  const h1 = Math.min(0.998, h + e);
+  const du = sub(headPoint(a + e, h), headPoint(a - e, h));
+  const dv = sub(headPoint(a, h1), headPoint(a, h0));
+  return normalize(cross(du, dv));
+}
+
+// 머리 겉에서 off 만큼 떨어진 점
+export function headSurface(a, h, off) {
+  const p = headPoint(a, h);
+  const n = headNormal(a, h);
+  return [p[0] + n[0] * off, p[1] + n[1] * off, p[2] + n[2] * off];
+}
+
+export function buildHead(parts) {
+  const skin = [B.head, 1];
+  const face = parts.face;
+  const g = grid(face, 72, 52, (u, v) => {
+    const a = u * TAU;
+    const h = 0.5 - 0.5 * Math.cos(Math.PI * v);
+    return { p: headPoint(a, h), skin, prm: [0.8, 1, 0, 0] };
+  }, { closeU: true, capV0: true, capV1: true });
+  // 얼굴의 명암이 지저분해지지 않게 법선을 둥근 쪽으로 눕힌다. 턱 아래는 그대로 둔다.
+  const end = face.count;
+  for (let i = g.v0; i < end; i += 1) {
+    const p = face.point(i);
+    const n = face.normal(i);
+    const round = normalize([p[0], (p[1] - 1.372) * 0.8, p[2] + 0.012]);
+    const k = 0.62 * Math.min(1, Math.max(0, (n[1] + 0.75) / 0.5));
+    const m = normalize([n[0] + (round[0] - n[0]) * k, n[1] + (round[1] - n[1]) * k, n[2] + (round[2] - n[2]) * k]);
+    face.nrm[i * 3] = m[0];
+    face.nrm[i * 3 + 1] = m[1];
+    face.nrm[i * 3 + 2] = m[2];
+  }
+
+  // 목
+  sweep(parts.skin, {
+    nu: 18,
+    nv: 9,
+    path: (t) => [0, 1.2 + t * 0.108, -0.0145 + t * 0.011],
+    hint: [0, 0, 1],
+    section: (t, a) => {
+      const r = 0.0188 + 0.0035 * (1 - t) ** 3 + 0.0015 * t * t;
+      return [Math.cos(a) * r * 0.96, Math.sin(a) * r];
+    },
+    skin: (t, p) => {
+      const y = p[1];
+      if (y < 1.228) {
+        const k = clamp((y - 1.2) / 0.028, 0, 1);
+        return [B.chest, 1 - k, B.neck, k];
+      }
+      const k = clamp((y - 1.245) / 0.045, 0, 1);
+      return [B.neck, 1 - k, B.head, k];
+    },
+    prm: () => [0.8, 1, 0, 0],
+  });
+
+  // 귀
+  for (const s of [1, -1]) {
+    const yaw = 0.42 * s;
+    const basis = [
+      [Math.cos(yaw), 0, -Math.sin(yaw)],
+      [0, 1, 0],
+      [Math.sin(yaw), 0, Math.cos(yaw)],
+    ];
+    ball(parts.skin, [0.0778 * s, 1.342, -0.014], [0.0052, 0.0175, 0.0115], { nu: 12, nv: 8, skin, basis, prm: [0.7, 0.92, 0, 0] });
+  }
+}

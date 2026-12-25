@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#fcf1f6" />
+    <title>라이브 캐릭터</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./styles.css" />
+    <!-- 이 시연 페이지에만 필요한 스타일. 캐릭터 틀의 스타일은 styles.css 에 있다. -->
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #fcf1f6;
+        overscroll-behavior: none;
+      }
+
+      .noscript {
+        position: fixed;
+        inset: auto 0 12px 0;
+        margin: 0;
+        font: 13px system-ui, sans-serif;
+        text-align: center;
+        color: #4b3f5e;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="stage" id="stage">
+      <canvas id="canvas" role="img" aria-label="포인터를 따라 보는 3D 캐릭터"></canvas>
+      <p class="nogl" id="nogl" hidden>이 브라우저에서는 3D 화면을 그릴 수 없습니다. WebGL2를 지원하는 브라우저에서 열어 주세요.</p>
+
+      <!-- 지금 하는 모션. 화면 낭독기는 바뀔 때마다 읽는다. -->
+      <p class="now" id="now" aria-live="polite" aria-atomic="true"><span class="now-dot" aria-hidden="true"></span><span id="now-text">대기</span></p>
+
+      <section class="panel" id="panel" aria-label="캐릭터 조작">
+        <div class="group">
+          <h2 class="group-title" id="title-motions">모션</h2>
+          <div class="buttons motions" id="motions" role="group" aria-labelledby="title-motions"></div>
+        </div>
+        <div class="group">
+          <h2 class="group-title" id="title-faces">표정</h2>
+          <div class="buttons faces" id="faces" role="group" aria-labelledby="title-faces"></div>
+        </div>
+        <div class="group">
+          <h2 class="group-title" id="title-views">보기</h2>
+          <div class="buttons views" id="views" role="group" aria-labelledby="title-views"></div>
+        </div>
+      </section>
+    </main>
+    <noscript>
+      <p class="noscript">이 페이지는 자바스크립트를 켜야 동작합니다.</p>
+    </noscript>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

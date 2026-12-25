@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>라이브 캐릭터를 iframe 으로 넣어 보기</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { margin: 0; padding: 24px; background: #15131a; color: #e8e2f2; font: 14px/1.6 system-ui, sans-serif; }
+      h1 { margin: 0 0 12px; font-size: 16px; }
+      .row { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+      figure { margin: 0; }
+      figcaption { margin-top: 6px; color: #a79fb8; font-size: 12px; }
+      iframe { display: block; border: 0; border-radius: 10px; background: #fcf1f6; }
+      button { margin: 0 6px 6px 0; padding: 6px 10px; border: 1px solid #4a4458; border-radius: 8px; background: #221f2b; color: inherit; font: inherit; cursor: pointer; }
+      pre { min-height: 4.8em; margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: #0e0d12; font-size: 12px; white-space: pre-wrap; }
+      .spacer { height: 1400px; }
+    </style>
+  </head>
+  <body>
+    <h1>라이브 캐릭터를 iframe 으로 넣어 보기</h1>
+    <div id="buttons"></div>
+    <pre id="log">메시지를 기다리는 중</pre>
+    <div class="row" style="margin-top: 16px">
+      <figure><iframe id="main" src="../index.html" width="1118" height="628" title="라이브 캐릭터"></iframe><figcaption>1118×628</figcaption></figure>
+      <figure><iframe src="../index.html" width="328" height="328" title="라이브 캐릭터(카드)"></iframe><figcaption>328×328</figcaption></figure>
+      <figure><iframe src="../index.html" width="333" height="186" title="라이브 캐릭터(작은 틀)"></iframe><figcaption>333×186</figcaption></figure>
+    </div>
+    <div class="spacer"></div>
+    <figure><iframe id="below" src="../index.html" width="560" height="315" title="라이브 캐릭터(아래쪽)"></iframe><figcaption>화면 아래쪽에 있어 스크롤하기 전에는 그리지 않는다</figcaption></figure>
+    <script>
+      const main = document.getElementById('main');
+      const log = document.getElementById('log');
+      const lines = [];
+      window.addEventListener('message', (event) => {
+        if (event.source !== main.contentWindow) return;
+        const { type, value } = event.data ?? {};
+        if (typeof type !== 'string' || !type.startsWith('live-character:')) return;
+        lines.push(`${type}  ${JSON.stringify(value)}`);
+        log.textContent = lines.slice(-6).join('\n');
+      });
+      for (const id of ['wave', 'nod', 'tilt', 'jump', 'surprised', 'sad', 'angry', 'wink', 'spin', 'curtsy']) {
+        const b = document.createElement('button');
+        b.textContent = id;
+        b.addEventListener('click', () => main.contentWindow.postMessage({ type: 'live-character:set', value: id }, '*'));
+        document.getElementById('buttons').append(b);
+      }
+    </script>
+  </body>
+</html>
