@@ -199,6 +199,7 @@ frame.contentWindow.postMessage({ type: 'live-character:set', value: 'curtsy' },
 | `advance(초)` | 멈춘 채로 시간을 그만큼 진행해 한 장을 그린다. 화면을 찍을 때 쓴다 |
 | `blink(켜기)` | 눈 깜빡임을 끄거나 켠다 |
 | `pose(값)` | 뼈 이름별 회전 값을 더해 자세를 시험한다. `null` 이면 지운다 |
+| `faceCanvas`, `faceLayout` | 얼굴 그림을 그리는 캔버스와 눈·코·입의 자리. 레퍼런스와 겹쳐 볼 때 쓴다 |
 | `quality`, `fps`, `cost`, `calm` | 품질 단계(0~4), 초당 프레임 수, 마지막으로 잰 한 프레임의 그리기 시간(밀리초), 움직임 줄이기 상태 |
 
 ## 만든 방법
