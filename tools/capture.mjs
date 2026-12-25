@@ -23,6 +23,8 @@ async function launch(width, height, scale = 1, flags = []) {
     '--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${dir}`, '--hide-scrollbars', '--mute-audio',
     '--no-first-run', '--disable-extensions', `--window-size=${width},${height}`, `--force-device-scale-factor=${scale}`, ...flags, 'about:blank',
   ], { stdio: 'ignore' });
+  // 도중에 오류로 끝나도 크롬이 남지 않게 한다.
+  process.on('exit', () => proc.kill());
   let target = null;
   for (let i = 0; i < 50 && !target; i += 1) {
     await sleep(200);
