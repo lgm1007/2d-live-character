@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>모션을 프레임으로 펼쳐 보기</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { margin: 0; background: #fff; }
+      canvas { display: block; }
+      iframe { position: absolute; left: -9999px; border: 0; }
+    </style>
+  </head>
+  <body>
+    <canvas id="strip"></canvas>
+    <script>
+      // 모션 하나를 같은 간격의 프레임 n 장으로 펼친다. 움직이는 도중에만 보이는 어긋남을 찾을 때 쓴다.
+      // ?motion=shake&n=8&w=400&h=500&cols=4          모션
+      // ?look=1&n=8                                   시선을 한 바퀴 돌린다(왼쪽, 위, 오른쪽, 아래)
+      // &crop=x,y,w,h  프레임에서 이 자리만(프레임의 화소) 잘라 보여 준다. &face=sad 표정.
+      const p = new URLSearchParams(location.search);
+      const n = Number(p.get('n') ?? 8), w = Number(p.get('w') ?? 400), h = Number(p.get('h') ?? 500);
+      const cols = Number(p.get('cols') ?? Math.min(n, 4));
+      const crop = p.get('crop')?.split(',').map(Number) ?? [0, 0, w, h];
+      const strip = document.getElementById('strip');
+      strip.width = cols * crop[2];
+      strip.height = Math.ceil(n / cols) * crop[3];
+      const g = strip.getContext('2d');
+      const frame = document.createElement('iframe');
+      frame.width = w; frame.height = h;
+      frame.src = '../index.html?ui=0&q=3';
+      document.body.append(frame);
+      frame.onload = () => {
+        const tick = () => {
+          const L = frame.contentWindow.liveCharacter;
+          if (!L || !frame.contentDocument.documentElement.dataset.ready) return setTimeout(tick, 60);
+          const cv = frame.contentDocument.getElementById('canvas');
+          L.pause(); L.blink(false);
+          if (p.get('face')) L.setFace(p.get('face'));
+          L.advance(1);
+          const id = p.get('motion');
+          const m = L.motions.find((x) => x.id === id);
+          const total = m ? m.duration + 0.5 : 3.2;
+          if (m) L.play(id);
+          const STEP = 1 / 60;
+          let t = 0;
+          for (let k = 0; k < n; k += 1) {
+            const until = (total * (k + 0.5)) / n;
+            while (t < until) {
+              if (!m) {
+                // 시선: 한 바퀴. 포인터를 빠르게 옮길 때의 머리카락 흔들림도 함께 본다.
+                const a = (t / total) * Math.PI * 2;
+                L.look(-Math.cos(a), Math.sin(a));
+              }
+              L.advance(STEP);
+              t += STEP;
+            }
+            const scale = cv.width / w;
+            g.drawImage(cv, crop[0] * scale, crop[1] * scale, crop[2] * scale, crop[3] * scale, (k % cols) * crop[2], Math.floor(k / cols) * crop[3], crop[2], crop[3]);
+            g.fillStyle = '#a04';
+            g.font = '11px ui-monospace, monospace';
+            g.fillText(`${id ?? 'look'} ${until.toFixed(2)}s`, (k % cols) * crop[2] + 4, Math.floor(k / cols) * crop[3] + 12);
+          }
+          document.title = 'ready';
+        };
+        tick();
+      };
+    </script>
+  </body>
+</html>

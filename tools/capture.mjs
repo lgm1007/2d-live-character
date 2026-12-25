@@ -218,7 +218,7 @@ if (mode === 'shots') {
   await save('closed-eyes');
   // 레이어
   await b.size(1340, 1100, 1);
-  await b.open('tools/cut.html?show=body,under,face,eyeL,eyeR,shutL,shutR,hair,browL,browR,orn');
+  await b.open('tools/cut.html?show=body,under,face,eyeL,eyeR,shutL,shutR,hair,browL,browR,bow,orn');
   await save('layers');
   if (b.errors.length) console.log('콘솔 오류:', b.errors);
   b.close();

@@ -21,11 +21,15 @@ void main() {
   gl_FragColor = texture2D(uTex, vUV) * uAlpha;
 }`;
 
-function loadImage(url) {
+// 레이어 그림이 여러 장이라 연결이 한 번 끊기면 화면이 통째로 비게 된다. 실패하면 조금 쉬었다가 두 번까지 다시 받는다.
+function loadImage(url, left = 2) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`그림을 불러오지 못했습니다: ${url}`));
+    img.onerror = () => {
+      if (left <= 0) return reject(new Error(`그림을 불러오지 못했습니다: ${url}`));
+      setTimeout(() => loadImage(`${url}${url.includes('?') ? '&' : '?'}retry=${3 - left}`, left - 1).then(resolve, reject), 250);
+    };
     img.src = url;
   });
 }

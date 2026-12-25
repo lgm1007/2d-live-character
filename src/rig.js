@@ -17,6 +17,8 @@ export const LAYERS = [
   // 눈썹. 이마 위와 앞머리 위에 걸쳐 있어서 머리카락보다 위에 그린다.
   { name: 'browL', step: 3 },
   { name: 'browR', step: 3 },
+  // 가슴의 리본과 브로치. 몸과 똑같이 움직이지만 머리카락보다 앞에 있어서 따로 그린다.
+  { name: 'bow', step: 10 },
   { name: 'orn', step: 6 },
 ];
 
@@ -62,7 +64,7 @@ export function prepare(kind, x, y, out, o) {
   let head = 1;
   let sway = 0;
   let k = 1;
-  if (kind === 'body') {
+  if (kind === 'body' || kind === 'bow') {
     head = 0.32 * (1 - smooth(-12, 30, below)) * (1 - smooth(34, 60, Math.abs((x - NECK[0]) * EX[0] + (y - NECK[1]) * EX[1])));
     k = 0;
   } else if (kind === 'hair' || kind === 'under') {
@@ -81,7 +83,8 @@ export function prepare(kind, x, y, out, o) {
 
 // 눈 하나의 변형. 눈동자 가운데를 원점으로, 얼굴의 축을 따라 잰다.
 // 감을 때는 윗속눈썹이 아랫눈꺼풀까지 내려오고 그 사이가 눌린다. 속눈썹의 두께는 그대로 둔다.
-const LID = { top: -26, lash: 7, bottom: 25 };
+// rise: 다 감았을 때 아랫눈꺼풀이 올라오는 높이. 감긴 선이 눈의 가운데쯤(감은 눈 그림이 놓인 자리)에 오게 한다.
+const LID = { top: -26, lash: 7, bottom: 25, rise: 15 };
 function eye(px, py, c, open, arc, tilt, gx, gy, wide) {
   const dx = px - c[0];
   const dy = py - c[1];
@@ -114,6 +117,8 @@ function eye(px, py, c, open, arc, tilt, gx, gy, wide) {
     // 눈웃음: 감긴 선의 가운데가 위로 솟는다.
     const lift = arc * (down / span) * 7 * Math.max(0, 1 - (u0 / 36) ** 2);
     v += (moved - lift) * wu;
+    // 윗눈꺼풀이 내려오는 만큼 아랫눈꺼풀도 조금 올라온다.
+    v -= LID.rise * (down / span);
   }
   return [c[0] + u * EX[0] + v * EY[0], c[1] + u * EX[1] + v * EY[1]];
 }
@@ -150,10 +155,11 @@ function brow(px, py, c, lift, tilt) {
 
 // 레이어의 불투명도. 눈을 감으면 뜬 눈이 눌리면서 사라지고 감은 눈 그림이 나타난다.
 export function opacity(kind, p) {
-  if (kind === 'eyeL') return smooth(0.1, 0.34, p.eyeL);
-  if (kind === 'eyeR') return smooth(0.1, 0.34, p.eyeR);
-  if (kind === 'shutL') return 1 - smooth(0.06, 0.3, p.eyeL);
-  if (kind === 'shutR') return 1 - smooth(0.06, 0.3, p.eyeR);
+  // 바뀌는 구간은 좁게 잡는다. 넓으면 두 그림이 함께 옅게 보이는 화면이 길어져 눈이 회색으로 흐려진다.
+  if (kind === 'eyeL') return smooth(0.1, 0.2, p.eyeL);
+  if (kind === 'eyeR') return smooth(0.1, 0.2, p.eyeR);
+  if (kind === 'shutL') return 1 - smooth(0.1, 0.2, p.eyeL);
+  if (kind === 'shutR') return 1 - smooth(0.1, 0.2, p.eyeR);
   return 1;
 }
 
@@ -189,8 +195,10 @@ export function deform(kind, rest, stat, out, p) {
       // 감은 눈의 선: 웃을 때는 조금 더 솟고, 그냥 감을 때는 조금 눕는다.
       const u = (x - shut[0]) * EX[0] + (y - shut[1]) * EX[1];
       const bend = (2.2 - 4.4 * p.arc) * Math.max(0, 1 - (u / 40) ** 2);
-      x += EY[0] * bend;
-      y += EY[1] * bend;
+      // 눈이 조금 떠 있을 때는 그만큼 위로 올려서, 바뀌는 동안 뜬 눈의 속눈썹과 같은 자리에 있게 한다.
+      const rise = (LID.bottom - LID.top - LID.lash - LID.rise) * Math.min(0.3, kind === 'shutL' ? p.eyeL : p.eyeR);
+      x += EY[0] * (bend - rise);
+      y += EY[1] * (bend - rise);
     }
     if (face) {
       if (mouthMoving) {
