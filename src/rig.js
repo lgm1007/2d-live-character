@@ -41,6 +41,11 @@ export const HEAD = { eyeL: EYE_L, eyeR: EYE_R, mid: MID, mouth: MOUTH, neck: NE
 // 가운데에서 rx, ry 안쪽은 완전히 몸을 따르고, 그 1.9배 거리까지 차츰 풀린다.
 const REST = { c: [350, 428], rx: 36, ry: 24 };
 
+// 얼굴 둘레. 얼굴과 목 바로 옆의 머리카락은 따로 흔들리지 않고 머리와 한 덩어리로 움직인다.
+// 여기서 흔들리면 머리카락이 얼굴의 윤곽선에서 벌어졌다 겹쳤다 해서 턱과 뺨에 선의 자국이 생긴다.
+// 가운데에서 rx, ry 안쪽은 흔들리지 않고, 그 1.5배 거리까지 차츰 풀린다.
+const FACE_AREA = { c: [212, 248], rx: 105, ry: 112 };
+
 // 움직임의 크기(화소, 도)
 const YAW = 15;
 const PITCH = 11;
@@ -74,7 +79,11 @@ export function prepare(kind, x, y, out, o) {
     k = 0;
   } else if (kind === 'hair' || kind === 'under') {
     head = 1 - 0.86 * smooth(-10, 170, below);
+    // 어깨에 얹힌 머리카락은 고개를 덜 따라간다. 얼굴이 기울어 있어서 왼쪽 어깨는 얼굴의 축으로 재면 턱보다 위가 되는데,
+    // 그대로 두면 고개를 기울일 때 어깨 위의 머리카락이 통째로 들린다.
+    head = Math.min(head, 1 - 0.62 * smooth(318, 430, y));
     sway = Math.max(0, (y - 165) / (ART.h - 165)) ** 1.45;
+    sway *= smooth(1, 1.5, Math.hypot((x - FACE_AREA.c[0]) / FACE_AREA.rx, (y - FACE_AREA.c[1]) / FACE_AREA.ry));
     k = 1.12;
     const free = smooth(1, 1.9, Math.hypot((x - REST.c[0]) / REST.rx, (y - REST.c[1]) / REST.ry));
     head *= free;
