@@ -32,15 +32,15 @@ export const MATERIALS = {
   hair: material({ type: 2, base: hex('#84616d'), shade: hex('#674a56'), spec: hex('#a9848f'), outline: hex('#432b35'), ramp: [-0.06, 0.34, 0, 0.6], look: [0, 0.45, 2.4, 0.1], rim: hex('#2c2024'), line: 0.62 }),
   white: material({ base: hex('#fff8f5'), shade: hex('#ecd9e0'), outline: hex('#a38894'), ramp: [0.0, 0.17, 24, 0], rim: hex('#141014') }),
   flower: material({ base: hex('#fffdfb'), shade: hex('#ecdcea'), outline: hex('#b497ad'), ramp: [-0.1, 0.2, 24, 0], rim: hex('#0c0a0c'), line: 0.8 }),
-  navy: material({ base: hex('#5c5075'), shade: hex('#3d3453'), outline: hex('#231b31'), ramp: [0.02, 0.15, 24, 0], rim: hex('#50456a') }),
-  skirt: material({ type: 3, base: hex('#5c5075'), shade: hex('#3d3453'), outline: hex('#231b31'), alt: GOLD, alt2: hex('#a7a5d6'), ramp: [0.02, 0.15, 30, 0], rim: hex('#50456a') }),
-  belt: material({ type: 7, base: hex('#4f4467'), shade: hex('#342b49'), outline: hex('#1f182c'), alt: hex('#a79dc6'), ramp: [0.02, 0.12, 24, 0], rim: hex('#50456a') }),
-  bow: material({ type: 6, base: hex('#4a3e60'), shade: hex('#302744'), outline: hex('#1b1527'), alt: GOLD, ramp: [0.02, 0.13, 24, 0], rim: hex('#584c72') }),
+  navy: material({ base: hex('#5e5071'), shade: hex('#41334f'), outline: hex('#251b2e'), ramp: [0.02, 0.15, 24, 0], rim: hex('#50456a') }),
+  skirt: material({ type: 3, base: hex('#5e5071'), shade: hex('#41334f'), outline: hex('#251b2e'), alt: GOLD, alt2: hex('#a7a5d6'), ramp: [0.02, 0.15, 30, 0], rim: hex('#50456a') }),
+  belt: material({ type: 7, base: hex('#544663'), shade: hex('#392d47'), outline: hex('#21182a'), alt: hex('#a79dc6'), ramp: [0.02, 0.12, 24, 0], rim: hex('#50456a') }),
+  bow: material({ type: 6, base: hex('#5a4965'), shade: hex('#3e2f49'), outline: hex('#211727'), alt: GOLD, ramp: [0.02, 0.13, 24, 0], rim: hex('#584c72') }),
   lavender: material({ base: hex('#c2c5e8'), shade: hex('#9b97c6'), outline: hex('#5c5484'), ramp: [0.0, 0.17, 24, 0], rim: hex('#1c1a22') }),
-  ribbon: material({ type: 4, base: hex('#8f8bc0'), shade: hex('#6c679b'), alt: hex('#7d79b0'), alt2: hex('#5d588c'), outline: hex('#37304f'), ramp: [0.0, 0.15, 24, 0], rim: hex('#2c2838') }),
+  ribbon: material({ type: 4, base: hex('#8b80a8'), shade: hex('#63567b'), alt: hex('#776b95'), alt2: hex('#54476b'), outline: hex('#33283e'), ramp: [0.0, 0.15, 24, 0], rim: hex('#2c2838') }),
   gold: material({ type: 5, base: hex('#f3d5a2'), shade: hex('#c79d70'), outline: hex('#7b5a46'), ramp: [0.0, 0.12, 18, 0.75], rim: hex('#2a2218'), line: 0.7 }),
   gem: material({ type: 8, base: hex('#d5e4f8'), shade: hex('#a8b3e2'), alt: hex('#f4cdea'), outline: hex('#7b5a46'), ramp: [-0.1, 0.2, 40, 0.95], line: 0.5 }),
-  shoe: material({ type: 5, base: hex('#53486c'), shade: hex('#322a45'), spec: hex('#efe6fa'), outline: hex('#1d1629'), ramp: [0.02, 0.12, 34, 0.85], rim: hex('#5a4e76') }),
+  shoe: material({ type: 5, base: hex('#55475f'), shade: hex('#362a42'), spec: hex('#efe6fa'), outline: hex('#1d1629'), ramp: [0.02, 0.12, 34, 0.85], rim: hex('#5a4e76') }),
 };
 
 export const STAGE = {

@@ -101,12 +101,14 @@ export function skirtPoint(theta, v, grow = 0) {
 // 뒷머리 사슬이 지나는 자리. row: 0(뒤통수) → 4(끝). [높이, 옆 반지름, 뒤 반지름, 각을 뒤쪽으로 모으는 정도]
 const BACK_ROWS = [
   [1.345, 0.116, 0.104, 1],
-  [1.255, 0.155, 0.1, 0.9],
-  [1.165, 0.215, 0.1, 0.82],
-  [1.075, 0.25, 0.104, 0.78],
-  [0.985, 0.262, 0.108, 0.76],
-  [0.895, 0.27, 0.108, 0.74],
-  [0.805, 0.268, 0.1, 0.72],
+  [1.255, 0.158, 0.1, 0.9],
+  [1.165, 0.207, 0.1, 0.82],
+  [1.075, 0.226, 0.104, 0.78],
+  // 팔꿈치 높이에서는 팔 뒤로 모였다가 그 아래에서 다시 바깥으로 퍼진다(원화의 정면 윤곽).
+  [0.985, 0.188, 0.11, 0.76],
+  [0.895, 0.232, 0.11, 0.74],
+  [0.805, 0.256, 0.104, 0.72],
+  [0.715, 0.262, 0.098, 0.7],
 ];
 export const BACK_ANGLES = [105, 135, 160, 180, 200, 225, 255];
 
@@ -184,7 +186,7 @@ for (const [S, s] of [['L', 1], ['R', -1]]) {
   chain(`earring${S}_`, 'head', [[0.0835, 1.354, -0.006], [0.0835, 1.327, -0.006]].map((p) => sided(p, s)), {
     stiffness: 1.2, drag: 0.25, gravity: 0.9, radius: 0.004, group: 'small', fit: headFit,
   });
-  chain(`neckTail${S}_`, 'chest', [[0.006, 1.21, 0.07], [0.03, 1.132, 0.08]].map((p) => sided(p, s)), {
+  chain(`neckTail${S}_`, 'chest', [[0.006, 1.21, 0.07], [0.036, 1.15, 0.08]].map((p) => sided(p, s)), {
     stiffness: 3.2, drag: 0.4, gravity: 0.5, radius: 0.006, group: 'cloth',
   });
   chain(`backTail${S}_`, 'hips', [0.05, 0.34, 0.64].map((v) => sided(skirtPoint(171 * DEG, v, 0.012), s)), {
@@ -216,10 +218,11 @@ export const COLLIDERS = [
   { bone: 'chest', a: [0.03, 1.15, 0.0], b: [-0.03, 1.15, 0.0], r: 0.078, groups: ['hair', 'cloth'] },
   { bone: 'chest', a: [0.06, 1.2, -0.006], b: [-0.06, 1.2, -0.006], r: 0.05, groups: ['hair'] },
   { bone: 'spine', a: [0, 1.02, -0.002], b: [0, 0.96, -0.002], r: 0.07, groups: ['hair', 'cloth'] },
-  { bone: 'upperArmL', a: SHOULDER, b: ELBOW, r: 0.05, groups: ['hair'] },
-  { bone: 'upperArmR', a: mirror(SHOULDER), b: mirror(ELBOW), r: 0.05, groups: ['hair'] },
-  { bone: 'lowerArmL', a: ELBOW, b: WRIST, r: 0.04, groups: ['hair'] },
-  { bone: 'lowerArmR', a: mirror(ELBOW), b: mirror(WRIST), r: 0.04, groups: ['hair'] },
+  // 소매가 부풀어 있어 팔보다 넉넉하게 잡는다.
+  { bone: 'upperArmL', a: SHOULDER, b: ELBOW, r: 0.06, groups: ['hair'] },
+  { bone: 'upperArmR', a: mirror(SHOULDER), b: mirror(ELBOW), r: 0.06, groups: ['hair'] },
+  { bone: 'lowerArmL', a: ELBOW, b: WRIST, r: 0.05, groups: ['hair'] },
+  { bone: 'lowerArmR', a: mirror(ELBOW), b: mirror(WRIST), r: 0.05, groups: ['hair'] },
   { bone: 'upperLegL', a: HIP, b: KNEE, r: 0.056, groups: ['skirt'] },
   { bone: 'upperLegR', a: mirror(HIP), b: mirror(KNEE), r: 0.056, groups: ['skirt'] },
   { bone: 'hips', a: [0.04, 0.88, 0], b: [-0.04, 0.88, 0], r: 0.085, groups: ['skirt', 'cloth'] },

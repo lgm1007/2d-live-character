@@ -312,10 +312,10 @@ function buildNeckBow(parts) {
   const bow = parts.bow;
   const K = [0, 1.2135, torsoFront(0, 1.2135)[2] + 0.012];
   bothSides(parts, (tmp) => {
-    bowLoop(tmp.bow, [0.004, K[1], K[2]], normalize([1, -0.06, -0.3]), normalize([0.2, 0, 1]), 0.057, 0.048, 0.019, CHEST, 0.004);
+    bowLoop(tmp.bow, [0.004, K[1], K[2]], normalize([1, -0.04, -0.3]), normalize([0.2, 0, 1]), 0.066, 0.046, 0.019, CHEST, 0.004);
     // 아래로 늘어진 끈
     const tail = chainSkin('neckTailL_', B.chest);
-    const pts = [[0.004, 1.2095, K[2] + 0.002], torsoFront(0.014, 1.186, 0.011), torsoFront(0.024, 1.156, 0.0085), torsoFront(0.034, 1.124, 0.0085)];
+    const pts = [[0.004, 1.2095, K[2] + 0.002], torsoFront(0.016, 1.19, 0.011), torsoFront(0.028, 1.168, 0.0085), torsoFront(0.04, 1.146, 0.0085)];
     ribbonTail(tmp.bow, pts, 0.017, 0.035, {
       normal: (p) => torsoFrontNormal(p[0], p[1]),
       skin: (c) => tail(c),

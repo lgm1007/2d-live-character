@@ -194,11 +194,11 @@ export class Animator {
     put('head', 0.5 * breath2 + 0.7 * wobble(t * 0.4, 9) * calm, 0.9 * wobble(t * 0.33, 12) * calm, 1.1 * sw2);
     put('shoulderL', 0, 0, 1.1 * breath);
     put('shoulderR', 0, 0, -1.1 * breath);
-    // 팔은 치마에 닿지 않게 조금 벌린다.
+    // 원화의 선 자세: 팔을 조금 벌리고 아래팔은 그보다 살짝 더 바깥으로 둔다.
     put('upperArmL', 0.8 * sw2, 0, 4 - 0.9 * breath + 0.7 * sw);
     put('upperArmR', 0.8 * sw, 0, -4 + 0.9 * breath + 0.7 * sw2);
-    put('lowerArmL', -3 - 1.2 * sw, 0, 4);
-    put('lowerArmR', -3 - 1.2 * sw2, 0, -4);
+    put('lowerArmL', -3 - 1.2 * sw, 0, -4);
+    put('lowerArmR', -3 - 1.2 * sw2, 0, 4);
     // 시선 따라가기: 눈, 머리, 상체 순으로 늦게 따라간다.
     const headYaw = clamp(hx * 17 + back, -40, 40);
     put('head', -hy * 8.5, headYaw * 0.64, -hx * 3.2);
