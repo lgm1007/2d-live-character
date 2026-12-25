@@ -372,8 +372,12 @@ canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   window.clearTimeout(returnTimer);
   drag = { id: e.pointerId, x: e.clientX, yaw: animator.viewTarget, moved: false };
-  canvas.setPointerCapture?.(e.pointerId);
   lookAtPointer(e.clientX, e.clientY);
+  try {
+    canvas.setPointerCapture(e.pointerId);
+  } catch {
+    // 고정할 수 없는 포인터는 그대로 둔다.
+  }
 });
 
 function endDrag(e) {
@@ -466,6 +470,10 @@ window.liveCharacter = {
   },
   get view() {
     return baseView.id || baseView.yaw;
+  },
+  // 지금 따라가는 시선의 목표. active 가 false 면 정면으로 돌아오는 중이다.
+  get gaze() {
+    return { x: animator.look.x, y: animator.look.y, active: animator.look.active };
   },
   get zoom() {
     return frameId;

@@ -189,6 +189,7 @@ frame.contentWindow.postMessage({ type: 'live-character:set', value: 'curtsy' },
 | `motions`, `faces`, `views` | 모션(`id`, `name`, `duration`), 표정(`id`, `name`), 보는 방향의 목록 |
 | `motion`, `motionName` | 지금 모션의 id 와 이름. 대기 중이면 `'idle'`, `'대기'` |
 | `face`, `view`, `zoom` | 지금 표정, 보는 방향, 담는 범위 |
+| `gaze` | 지금 따라가는 시선의 목표 `{ x, y, active }`. `active` 가 `false` 면 정면으로 돌아오는 중이다 |
 | `play(id)`, `stop()` | 모션을 실행하고 멈춘다 |
 | `setFace(id)` | 표정을 정한다 |
 | `look(x, y)` | 시선을 정한다. -1~1 이고 오른쪽과 위가 + 다. 인자 없이 부르면 다시 포인터를 따라간다 |
