@@ -24,7 +24,7 @@ mat4 skinMatrix() {
 vec3 restPos() {
   vec3 p = aPos;
   if (uMorph.x > 0.001) {
-    vec2 d = vec2(abs(p.x) - 0.05, p.y - 1.302);
+    vec2 d = vec2(abs(p.x) - 0.054, p.y - 1.31);
     float w = exp(-dot(d, d) / 0.00042) * smoothstep(0.02, 0.05, p.z);
     p += aNrm * w * uMorph.x * 0.0085;
   }
@@ -300,8 +300,10 @@ void main() {
     float soft = pow(sqrt(max(0.0, 1.0 - th * th)), 10.0) * lit * (1.0 - onHead);
     col = mix(col, uSpecCol, soft * 0.3 * streak);
     // 가는 가닥의 선: 어두운 선과 밝은 선
-    col = mix(col, col * 0.84, smoothstep(0.8, 0.98, fine) * 0.6);
-    col = mix(col, col * 0.9, smoothstep(0.86, 1.0, fine2) * 0.5);
+    // 선은 군데군데 모여서 나타난다.
+    float clump = smoothstep(0.25, 0.7, sin(vUV.x * 47.0 + 1.7) * 0.5 + 0.5);
+    col = mix(col, col * 0.84, smoothstep(0.8, 0.98, fine) * 0.62 * mix(0.35, 1.0, clump));
+    col = mix(col, col * 0.9, smoothstep(0.86, 1.0, fine2) * 0.5 * clump);
     col += vec3(0.05, 0.04, 0.045) * smoothstep(0.7, 1.0, -fine) * lit;
     col = mix(col, col * 0.93, smoothstep(0.7, 1.0, abs(strand)) * 0.5);
   } else if (uMat == 5 || uMat == 8) {

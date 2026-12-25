@@ -32,7 +32,7 @@ const FRAMES = {
   full: { name: '전신', y0: -0.045, y1: 1.6, half: 0.37, pitch: 0.06 },
   half: { name: '반신', y0: 0.63, y1: 1.59, half: 0.34, pitch: 0.035 },
   bust: { name: '상반신', y0: 1.02, y1: 1.595, half: 0.26, pitch: 0.02 },
-  face: { name: '얼굴', y0: 1.245, y1: 1.5, half: 0.13, pitch: 0 },
+  face: { name: '얼굴', y0: 1.25, y1: 1.505, half: 0.14, pitch: 0 },
 };
 const VIEWS = [
   { id: 'front', name: '정면', yaw: 0 },

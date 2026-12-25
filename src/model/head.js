@@ -5,17 +5,18 @@ import { B } from './rig.js';
 
 // 얼굴 그림의 자리. 셰이더와 함께 쓴다.
 export const FACE = {
-  eyeX: 0.0446, // 눈 가운데의 가로 자리
-  eyeY: 1.348,
-  eyeR: 0.026, // 눈 너비의 절반(안쪽 끝에서 눈꼬리까지)
-  eyeTall: 1.16, // 눈의 세로 배율
-  mouthY: 1.2984,
-  mouthR: 0.012, // 입 그림의 단위 길이
-  noseY: 1.3256,
+  eyeX: 0.047, // 눈 가운데의 가로 자리
+  eyeY: 1.354,
+  eyeR: 0.0295, // 눈 너비의 절반(안쪽 끝에서 눈꼬리까지)
+  eyeTall: 1.12, // 눈의 세로 배율
+  mouthY: 1.3056,
+  mouthR: 0.0128, // 입 그림의 단위 길이
+  noseY: 1.332,
 };
 
-export const CHIN_Y = 1.268;
-export const CROWN_Y = 1.497;
+export const CHIN_Y = 1.276;
+export const CROWN_Y = 1.495;
+const WIDE = 1.07; // 얼굴이 레퍼런스처럼 둥글고 넓어 보이도록 옆 너비에 곱하는 값
 const HEIGHT = CROWN_Y - CHIN_Y;
 
 // [높이(0 턱 끝 ~ 1 정수리), 옆 너비의 절반, 앞면의 z, 뒷면의 z, 단면의 모난 정도]
@@ -46,7 +47,7 @@ export function headPoint(a, h) {
   // 눈이 놓이는 높이에서는 앞면을 평평하게 해서 정면에서 본 그림이 옆으로 갈수록 찌그러지지 않게 한다.
   const flat = c > 0 ? 0.95 * smoothstep(0.08, 0.28, h) * (1 - smoothstep(0.5, 0.74, h)) : 0;
   const e = 2 / (n + flat);
-  const x = w * Math.sign(s) * Math.abs(s) ** e;
+  const x = w * WIDE * Math.sign(s) * Math.abs(s) ** e;
   let z = zc + d * Math.sign(c) * Math.abs(c) ** e;
   const y = CHIN_Y + HEIGHT * h;
   if (c > 0) {
@@ -104,7 +105,7 @@ export function buildHead(parts) {
   for (let i = g.v0; i < end; i += 1) {
     const p = face.point(i);
     const n = face.normal(i);
-    const round = normalize([p[0], (p[1] - 1.372) * 0.8, p[2] + 0.012]);
+    const round = normalize([p[0], (p[1] - 1.378) * 0.8, p[2] + 0.012]);
     const k = 0.62 * Math.min(1, Math.max(0, (n[1] + 0.75) / 0.5));
     const m = normalize([n[0] + (round[0] - n[0]) * k, n[1] + (round[1] - n[1]) * k, n[2] + (round[2] - n[2]) * k]);
     face.nrm[i * 3] = m[0];
@@ -142,6 +143,6 @@ export function buildHead(parts) {
       [0, 1, 0],
       [Math.sin(yaw), 0, Math.cos(yaw)],
     ];
-    ball(parts.skin, [0.0778 * s, 1.342, -0.014], [0.0052, 0.0175, 0.0115], { nu: 12, nv: 8, skin, basis, prm: [0.7, 0.92, 0, 0] });
+    ball(parts.skin, [0.083 * s, 1.348, -0.014], [0.0052, 0.0175, 0.0115], { nu: 12, nv: 8, skin, basis, prm: [0.7, 0.92, 0, 0] });
   }
 }

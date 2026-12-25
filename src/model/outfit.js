@@ -216,7 +216,7 @@ function buildCollar(parts) {
   sweep(white, {
     nu: 24,
     nv: 4,
-    path: (t) => [0, lerp(1.24, 1.2635, t), lerp(-0.0135, -0.011, t)],
+    path: (t) => [0, lerp(1.232, 1.2505, t), lerp(-0.0135, -0.0115, t)],
     hint: [0, 0, 1],
     section: (t, a) => [Math.cos(a) * lerp(0.0262, 0.0242, t), Math.sin(a) * lerp(0.0265, 0.0245, t)],
     skin: () => NECK,
@@ -234,7 +234,7 @@ function buildCollar(parts) {
       const r = 0.0262 + len * v * out;
       const puff = 0.004 * Math.sin(v * Math.PI);
       return {
-        p: [Math.sin(a) * (r + puff), 1.2625 - len * v * steep + puff * 0.6, -0.0125 + Math.cos(a) * (r + puff) + 0.01 * tip * v],
+        p: [Math.sin(a) * (r + puff), 1.2495 - len * v * steep + puff * 0.6, -0.0125 + Math.cos(a) * (r + puff) + 0.01 * tip * v],
         skin: NECK,
         prm: [0.9, 1, 0, 0],
       };
@@ -312,7 +312,7 @@ function buildNeckBow(parts) {
   const bow = parts.bow;
   const K = [0, 1.2135, torsoFront(0, 1.2135)[2] + 0.012];
   bothSides(parts, (tmp) => {
-    bowLoop(tmp.bow, [0.004, K[1], K[2]], normalize([1, -0.06, -0.3]), normalize([0.2, 0, 1]), 0.068, 0.054, 0.02, CHEST, 0.004);
+    bowLoop(tmp.bow, [0.004, K[1], K[2]], normalize([1, -0.06, -0.3]), normalize([0.2, 0, 1]), 0.057, 0.048, 0.019, CHEST, 0.004);
     // 아래로 늘어진 끈
     const tail = chainSkin('neckTailL_', B.chest);
     const pts = [[0.004, 1.2095, K[2] + 0.002], torsoFront(0.014, 1.186, 0.011), torsoFront(0.024, 1.156, 0.0085), torsoFront(0.034, 1.124, 0.0085)];
@@ -411,8 +411,8 @@ function buildEarrings(parts) {
   for (const s of [1, -1]) {
     const c = chainByName(s > 0 ? 'earringL_' : 'earringR_');
     const skin = [c.joints[0], 1];
-    ball(parts.gold, [0.08 * s, 1.3385, -0.0085], [0.0022, 0.0045, 0.0022], { nu: 8, nv: 5, skin, prm: [0.5, 1, 0, 0] });
-    flower(parts, [0.0812 * s, 1.3265, -0.0075], normalize([0.78 * s, 0.05, 0.62]), 0.0115, skin, 0.3);
+    ball(parts.gold, [0.086 * s, 1.3455, -0.0085], [0.0022, 0.0045, 0.0022], { nu: 8, nv: 5, skin, prm: [0.5, 1, 0, 0] });
+    flower(parts, [0.0872 * s, 1.3335, -0.0075], normalize([0.78 * s, 0.05, 0.62]), 0.0115, skin, 0.3);
   }
 }
 
