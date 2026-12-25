@@ -1,6 +1,7 @@
 // 머리카락. 두피를 덮는 면 위에 끝이 가늘어지는 묶음을 여러 겹 얹는다. 긴 묶음은 스프링 사슬을 따라 움직인다.
 import { DEG, TAU, clamp, cross, lerp, mix3, normalize, orthogonal, rng, smoothstep, spline, sub } from '../math.js';
-import { grid, sweep } from '../geom.js';
+import { grid, shell, sweep } from '../geom.js';
+import { BANG_RECT, atlasUV, strandRect } from '../hairpaint.js';
 import { B, BACK_ANGLES, HEAD_FIT, backPoint, chainByName, hairFit } from './rig.js';
 import { CHIN_Y, CROWN_Y, FACE, headPoint, headSurface } from './head.js';
 
@@ -8,7 +9,7 @@ const hs = (aDeg, h, off) => headSurface(aDeg * DEG, h, off);
 
 // 앞머리는 원화를 정면에서 잰 자리로 적는다. 단위는 두 홍채 사이의 거리이고, x 는 보는 사람의 오른쪽(캐릭터의 왼쪽)이 +, up 은 눈높이에서 위쪽이다.
 const IED = 0.0932;
-function facePoint(x, up, off) {
+function faceAH(x, up) {
   // 눈썹 위쪽은 도형을 넣을 때 위로 늘어나므로, 늘어난 뒤의 높이가 맞도록 거꾸로 푼다.
   const target = FACE.eyeY + up * IED;
   let lo = 1.2;
@@ -29,8 +30,19 @@ function facePoint(x, up, off) {
     if (headPoint(mid, h)[0] < want) a0 = mid;
     else a1 = mid;
   }
-  return headSurface(Math.sign(x) * a0, h, off);
+  return [Math.sign(x) * a0, h];
 }
+
+// 앞머리 면이 덮는 범위: 좌우 각(도)과 위아래 높이
+const BANG = { a: 104, top: 0.993, bottom: 0.33 };
+// 정면에서 잰 자리를 앞머리 그림의 좌표(u: 왼쪽 0 → 오른쪽 1, v: 위 0 → 아래 1)로
+function bangUV(x, up) {
+  const [a, h] = faceAH(x, up);
+  return [(a / DEG + BANG.a) / (2 * BANG.a), (BANG.top - h) / (BANG.top - BANG.bottom)];
+}
+
+// 그림으로 그릴 머리카락의 자료. buildHair 가 채운다.
+export const hairArt = { bangs: null };
 
 // 머리 위에서는 머리 바깥쪽, 아래로 늘어진 곳에서는 몸통 바깥쪽을 겉면으로 삼는다.
 function outward(p) {
@@ -111,11 +123,32 @@ function lock(mesh, o) {
     const Bv = cross(T, N);
     const curl = (wave.curl ?? 0) * smoothstep(0.72, 1, t);
     const grow = smoothstep(wave.from ?? 0.18, 1, t) ** 0.8 * (1 + curl);
-    const ph = wave.phase + t * TAU * wave.freq * (1 + 0.4 * t * t + 0.5 * curl);
-    const side = Math.sin(ph) * wave.amp * grow;
+    // 그림을 입히는 넓은 면은 물결을 크고 느리게 한다(잘게 굽이치면 국수 가닥처럼 보인다).
+    const freq = wave.freq * (o.card ? 0.8 : 1);
+    const ph = wave.phase + t * TAU * freq * (1 + 0.4 * t * t + 0.5 * curl);
+    const side = Math.sin(ph) * wave.amp * grow * (o.card ? 1.6 : 1);
     const deep = Math.cos(ph) * (wave.depth ?? wave.amp * 0.16) * grow * (1 + 0.5 * curl);
     return [p[0] + Bv[0] * side + N[0] * deep, p[1] + Bv[1] * side + N[1] * deep, p[2] + Bv[2] * side + N[2] * deep];
   };
+  if (o.card) {
+    // 그림을 입히는 얇은 면. 끝의 모양과 갈라짐은 그림의 투명한 부분이 만든다.
+    const rect = strandRect(seed);
+    const w = o.w * (o.cardScale ?? 1.9);
+    const lift = (seed % 5) * 0.0014;
+    const flip = seed % 2 === 0;
+    shell(o.card, 4, o.nv ?? 24, (u, v) => {
+      const p = path(v);
+      const e = 0.01;
+      const T = normalize(sub(path(Math.min(1, v + e)), path(Math.max(0, v - e))));
+      const N = orthogonal(outward(p), T);
+      const Bv = cross(T, N);
+      const side = (u - 0.5) * w;
+      const cup = (1 - (2 * u - 1) ** 2) * w * 0.14 + lift;
+      const q = [p[0] + Bv[0] * side + N[0] * cup, p[1] + Bv[1] * side + N[1] * cup, p[2] + Bv[2] * side + N[2] * cup];
+      return { p: q, skin: o.skin(q), prm: [0, 1, 0, 0], tan: T, uv: atlasUV(rect, flip ? 1 - u : u, v) };
+    }, 0.0012);
+    return;
+  }
   const tipFrom = o.tipFrom ?? 0.5;
   const tipPow = o.tipPow ?? 0.8;
   // 끝은 붓끝처럼 뾰족하게 빠진다.
@@ -178,23 +211,8 @@ export function buildHair(parts) {
       return [B.head, 1 - k, c.joints[0], k];
     };
   };
-  // 이마 위쪽을 덮는 밑층. 눈썹 위에서 끝나 그 아래로는 이마가 보인다.
-  for (const [name, x, tip] of [['bangC_', 0.0, 0.98], ['bangL_', 0.5, 0.95], ['bangR_', -0.52, 0.95], ['bangL_', 0.86, 0.8], ['bangR_', -0.88, 0.8]]) {
-    lock(hair, {
-      pts: [facePoint(x * 0.12, 1.86, 0.016), facePoint(x * 0.75, 1.42, 0.02), facePoint(x * 0.96, 1.14, 0.018), facePoint(x, tip, 0.012)],
-      w: 0.07,
-      th: 0.009,
-      tipFrom: 0.72,
-      tipPow: 0.6,
-      skin: bang(name),
-      nv: 14,
-      ao: 0.8,
-      line: 0.5,
-    });
-  }
-  // 정수리의 가르마에서 부채꼴로 내려오는 앞머리. 원화의 Normal 표정 칸을 겹쳐 놓고 가닥의 끝과 틈의 자리를 쟀다.
-  // 가운데 덩어리는 두 눈 사이로 내려오고, 그 양옆으로 이마가 세모꼴로 드러난다.
-  // [지나는 점 [x, up] ..., 너비(m)]
+  // 앞머리는 이마 앞에 뜬 한 장의 면에 그림으로 그린다. 아래는 그 그림에 들어갈 덩어리의 자리다.
+  // 원화의 Normal 표정 칸과 정면 전신을 겹쳐 놓고 가닥의 끝과 틈의 자리를 쟀다.
   const clumps = [
     // 가운데 덩어리
     [[0.02, 1.86], [0.1, 1.3], [0.13, 0.85], [0.07, 0.48], [-0.02, 0.1], 0.038],
@@ -217,29 +235,27 @@ export function buildHair(parts) {
     [[-0.1, 1.86], [-0.4, 1.3], [-0.66, 0.9], [-0.8, 0.5], [-0.87, 0.2], 0.007],
     [[0.02, 1.86], [0.03, 1.3], [0.02, 0.8], [-0.04, 0.4], [-0.09, 0.1], 0.006],
   ];
-  const strand = (row, lift, thin) => {
-    const w = row[row.length - 1];
-    const pts = row.slice(0, -1);
-    const tipX = pts[pts.length - 1][0];
-    const name = tipX > 0.3 ? 'bangL_' : tipX < -0.3 ? 'bangR_' : 'bangC_';
-    // 이마 위에서는 도톰하게 뜨고 끝은 살에 가깝게 붙는다.
-    const offs = [0.018, 0.029, 0.03, 0.021, 0.0085];
-    lock(hair, {
-      pts: pts.map(([x, up], i) => facePoint(x, up, offs[i] + lift)),
-      w,
-      th: thin ? 0.005 : 0.012,
-      tipFrom: thin ? 0.3 : 0.68,
-      tipPow: 0.85,
-      skin: bang(name),
-      nv: 28,
-      nu: thin ? 6 : 8,
-      ao: thin ? 0.9 : 0.6,
-      line: thin ? 0.8 : 1.1,
-      glow: 1,
-    });
+  const ARC = 0.3; // 앞머리 면의 가로 길이(미터, 이마 높이에서)
+  const toArt = (row, thin) => ({ pts: row.slice(0, -1).map(([x, up]) => bangUV(x, up)), w: (row[row.length - 1] / ARC) * (thin ? 1.2 : 1.02), thin });
+  hairArt.bangs = {
+    clumps: [...clumps.map((r) => toArt(r, false)), ...wisps.map((r) => toArt(r, true))],
+    // 이마 위쪽을 덮는 면의 아래 가장자리: 가운데는 눈썹 위에서 끝나고 관자놀이 쪽은 귀 앞까지 내려온다.
+    cover: [[-1.25, 0.0], [-1.05, 0.25], [-0.82, 0.62], [-0.5, 0.9], [-0.2, 0.98], [0.1, 0.99], [0.4, 0.94], [0.8, 0.66], [1.05, 0.25], [1.25, 0.0]].map(([x, up]) => bangUV(x, up)),
+    // 윤기 띠의 높이
+    shine: [bangUV(0, 1.32)[1], bangUV(0, 1.02)[1]],
   };
-  clumps.forEach((row, i) => strand(row, (i % 3) * 0.003, false));
-  for (const row of wisps) strand(row, 0.009, true);
+  const card = parts.hairCard;
+  card.warp = hairFit;
+  shell(card, 44, 26, (u, v) => {
+    const aDeg = lerp(-BANG.a, BANG.a, u);
+    const h = lerp(BANG.top, BANG.bottom, v);
+    // 정수리에서는 두피 면 위에 얹히고, 이마 아래로는 살에 가깝게 붙는다. 옆은 두피 면이 두꺼워 더 띄운다.
+    const off = lerp(0.031, 0.011, smoothstep(0.8, 0.46, h)) + 0.024 * smoothstep(50, 95, Math.abs(aDeg)) * smoothstep(0.4, 0.7, h) * (1 - smoothstep(0.82, 0.95, h));
+    const p = hs(aDeg, h, off);
+    const name = aDeg > 14 ? 'bangL_' : aDeg < -14 ? 'bangR_' : 'bangC_';
+    return { p, skin: bang(name)(p), prm: [0, 1, 0, 0], uv: atlasUV(BANG_RECT, u, v) };
+  }, 0.001, { flip: true });
+
   // 귀 둘레의 머리. 옆에서 얼굴이 보이도록 귀 앞쪽에 붙인다.
   for (const s of [1, -1]) {
     const S = s > 0 ? 'L' : 'R';
@@ -247,6 +263,7 @@ export function buildHair(parts) {
     const m = (p) => [p[0] * s, p[1], p[2]];
     // 귀 앞의 짧은 옆머리. 원화처럼 귓불 위에서 끝나 귀걸이가 보인다.
     lock(hair, {
+      card,
       pts: [hs(34 * s, 0.965, 0.018), hs(50 * s, 0.82, 0.03), hs(62 * s, 0.62, 0.03), hs(70 * s, 0.44, 0.02), m([0.0885, 1.345, 0.03]), m([0.094, 1.322, 0.03])],
       w: 0.03,
       th: 0.012,
@@ -257,6 +274,7 @@ export function buildHair(parts) {
     });
     // 귀 뒤로 넘어가 턱 아래로 내려오는 머리
     lock(hair, {
+      card,
       pts: [hs(46 * s, 0.95, 0.018), hs(64 * s, 0.78, 0.03), hs(80 * s, 0.56, 0.03), hs(92 * s, 0.42, 0.024), m([0.094, 1.33, -0.03]), m([0.098, 1.295, -0.026]), m([0.1, 1.262, -0.016])],
       w: 0.032,
       th: 0.012,
@@ -274,6 +292,7 @@ export function buildHair(parts) {
     const side = singleSkin(`side${S}_`);
     const m = (p) => [p[0] * s, p[1], p[2]];
     lock(hair, {
+      card,
       pts: [hs(56 * s, 0.94, 0.018), hs(76 * s, 0.74, 0.034), hs(84 * s, 0.5, 0.036), m([0.108, 1.318, 0.018]), m([0.114, 1.25, 0.05]), m([0.112, 1.17, 0.072]), m([0.12, 1.1, 0.076]), m([0.11, 1.035, 0.07])],
       w: 0.05,
       th: 0.016,
@@ -285,6 +304,7 @@ export function buildHair(parts) {
       puff: 0.1,
     });
     lock(hair, {
+      card,
       pts: [hs(50 * s, 0.95, 0.017), hs(70 * s, 0.76, 0.03), hs(80 * s, 0.52, 0.032), m([0.1, 1.325, 0.03]), m([0.098, 1.26, 0.06]), m([0.094, 1.19, 0.078]), m([0.09, 1.125, 0.084])],
       w: 0.028,
       th: 0.013,
@@ -312,6 +332,7 @@ export function buildHair(parts) {
     ];
     for (const [pts, w, amp, freq, phase] of rows) {
       lock(hair, {
+      card,
         pts,
         w,
         th: w > 0.04 ? 0.02 : 0.013,
@@ -370,6 +391,7 @@ export function buildHair(parts) {
     const ext = 1.02 + 0.05 * sideness;
     const end = 5.2 + 1.4 * rand() + 0.6 * sideness;
     lock(hair, {
+      card,
       pts: [hs(a, 0.975, 0.018), hs(a, 0.84, 0.028), hs(a, 0.62, 0.034), hs(a, 0.42, 0.036), ...rowsTo(0.2, end).map((r) => down(ca, r, r === end ? ext * 1.02 : ext))],
       w: 0.1 - 0.015 * rand(),
       th: 0.032,
@@ -392,6 +414,7 @@ export function buildHair(parts) {
     const ext = 1.12 + 0.05 * sideness;
     const end = 4.4 + 2.2 * rand();
     lock(hair, {
+      card,
       pts: [hs(a, 0.97, 0.02), hs(a, 0.8, 0.032), hs(a, 0.55, 0.04), hs(a, 0.38, 0.044), ...rowsTo(0.25, end).map((r) => down(ca, r, r === end ? ext * 1.03 : ext))],
       w: 0.05,
       th: 0.02,
@@ -427,8 +450,8 @@ export function buildHair(parts) {
   }
 
   // 윤곽 밖으로 날리는 실 같은 가닥. 원화의 가장자리처럼 덩어리의 윤곽을 흐트러뜨린다.
-  for (let i = 0; i < 18; i += 1) {
-    const f = (i + 0.5) / 18;
+  for (let i = 0; i < 7; i += 1) {
+    const f = (i + 0.5) / 7;
     const a = lerp(62, 298, f) + (rand() - 0.5) * 8;
     const ca = lerp(96, 264, f);
     const ext = 1.07 + 0.08 * rand();
@@ -459,6 +482,7 @@ export function buildHair(parts) {
   lock(hair, { pts: [[-0.004, 1.508, 0.0], [-0.01, 1.517, 0.004], [-0.019, 1.517, 0.008]], w: 0.005, th: 0.0035, tipFrom: 0.3, skin: ah, nv: 10, nu: 6, line: 0.6 });
 
   hair.warp = null;
+  card.warp = null;
   // 윤기는 머리 위쪽에 모은다.
   const g0 = hairFit([0, 1.31, 0])[1];
   const g1 = hairFit([0, 1.41, 0])[1];

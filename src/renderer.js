@@ -104,6 +104,7 @@ export class Renderer {
     this.boneTex = gl.createTexture();
     this.boneRows = 0;
     this.faceTex = null;
+    this.hairTex = null;
     this.makeShadow(this.shadowSize);
   }
 
@@ -209,6 +210,35 @@ export class Renderer {
       }
     };
     setTimeout(poll, 4);
+  }
+
+  // 머리카락 그림(한 번 그려 두고 계속 쓴다)
+  setHairArt(canvas) {
+    this.hairCanvas = canvas;
+    this.hairTex = null;
+  }
+
+  bindHair() {
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE4);
+    if (!this.hairTex && this.hairCanvas) {
+      this.hairTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, this.hairTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const ext = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.hairCanvas);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    }
+    if (this.hairTex) gl.bindTexture(gl.TEXTURE_2D, this.hairTex);
+    gl.activeTexture(gl.TEXTURE0);
   }
 
   // 얼굴 그림이 바뀌었으면 텍스처로 올린다.
@@ -357,6 +387,8 @@ export class Renderer {
     gl.uniform1i(m.u.uMode, 0);
     gl.uniform1f(m.u.uDepthPull, 0);
     this.uploadFace(s.face);
+    this.bindHair();
+    gl.uniform1i(m.u.uHairTex, 4);
     gl.uniform1i(m.u.uFaceTex, 2);
     gl.uniform1i(m.u.uLineTex, 3);
     gl.uniform4f(m.u.uFaceRect, s.faceRect[0], s.faceRect[1], s.faceRect[2], 0);
@@ -375,8 +407,12 @@ export class Renderer {
     };
     this.drawParts(m, (part) => {
       setMaterial(part.material);
+      // 그림의 가장자리는 화소를 부분만 덮게 해서 매끈하게 잘라낸다.
+      if (part.material.type === 9) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+      else gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       return true;
     });
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
 
     // 외곽선: 뒷면을 법선 방향으로 밀어 그린다.
     const o = this.outline;

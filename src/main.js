@@ -5,6 +5,7 @@ import { FACES } from './face.js';
 import { TEX } from './facepaint.js';
 import { MOTIONS } from './motions.js';
 import { buildModel } from './model/index.js';
+import { paintHair } from './hairpaint.js';
 import { STAGE } from './model/palette.js';
 import { DEG, clamp, damp, mLookAt, mMul, mPerspective } from './math.js';
 
@@ -66,6 +67,7 @@ reduceMotion.addEventListener('change', () => {
 if (renderer.ok) {
   const model = buildModel();
   renderer.setModel(model.parts, model.boneCount);
+  renderer.setHairArt(paintHair(model.hairArt));
 }
 
 let view = { W: 0, H: 0, ratio: 1, right: 0, bottom: 0 };

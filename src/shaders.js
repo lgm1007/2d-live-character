@@ -165,6 +165,7 @@ uniform vec3 uAlt2;
 uniform vec4 uRamp; // 밝고 어두움이 갈리는 자리, 경계의 폭, 광택의 날카로움, 광택의 세기
 uniform vec4 uLook; // 경계의 붉은 기, 테두리 빛의 세기, 테두리 빛의 폭, 쓰지 않음
 uniform vec4 uHairC; // 머리 가운데의 자리, 윤기 띠의 높이
+uniform sampler2D uHairTex; // 펜선과 채색으로 그린 머리카락
 out vec4 oCol;
 ${SHADOW_FN}
 ${FACE_FN}
@@ -355,6 +356,18 @@ void main() {
     col = mix(col, uSpecCol, lightLine * along * lit * 0.3);
     // 얼굴 가까이 내려온 앞머리 끝에는 살빛이 옅게 비친다.
     col = mix(col, vec3(0.80, 0.62, 0.66), vPrm.w * 0.3);
+  } else if (uMat == 9) {
+    // 그림을 입힌 머리카락: 색과 선은 그림 그대로 쓰고, 머리 덩어리의 둥근 명암만 옅게 얹는다.
+    vec4 t = texture(uHairTex, vUV);
+    float a = clamp((t.a - 0.5) / max(fwidth(t.a), 1e-4) + 0.5, 0.0, 1.0);
+    if (a < 0.25) discard;
+    vec3 c = t.rgb / max(t.a, 0.001);
+    float soft9 = smoothstep(-0.5, 0.6, dot(hairN, L));
+    float under = (1.0 - onHead) * smoothstep(0.03, -0.06, hairD.z);
+    c *= mix(0.9, 1.0, soft9);
+    c = mix(c, c * vec3(0.78, 0.74, 0.8), under * 0.4);
+    oCol = vec4(c, a);
+    return;
   } else if (uMat == 5 || uMat == 8) {
     float sp = pow(max(dot(N, H), 0.0), uRamp.z);
     float spec = smoothstep(0.35, 0.6, sp) * smoothstep(0.0, 0.4, lit + 0.2);

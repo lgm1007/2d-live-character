@@ -5,7 +5,7 @@ export function hex(code) {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
-// type: 0 기본, 1 얼굴, 2 머리카락, 3 치마 무늬, 4 줄무늬 리본, 5 광택, 6 끝에 금색 선이 있는 리본, 7 허리띠, 8 보석
+// type: 0 기본, 1 얼굴, 2 머리카락(두피와 안쪽 덩어리), 9 그림을 입힌 머리카락, 3 치마 무늬, 4 줄무늬 리본, 5 광택, 6 끝에 금색 선이 있는 리본, 7 허리띠, 8 보석
 // ramp: [밝고 어두움이 갈리는 자리, 경계의 폭, 광택의 날카로움, 광택의 세기]
 // look: [경계의 붉은 기, 테두리 빛의 세기, 테두리 빛의 폭, 머리카락 윤기의 자리]
 // line: 외곽선 굵기 배율(0 이면 그리지 않는다)
@@ -30,6 +30,8 @@ export const MATERIALS = {
   skin: material({ base: hex('#feedeb'), shade: hex('#f5cbcf'), outline: hex('#a8656f'), ramp: [-0.06, 0.1, 24, 0], look: [1, 0.7, 2.8, 0] }),
   face: material({ type: 1, base: hex('#feeeed'), shade: hex('#fadfe0'), outline: hex('#a8656f'), ramp: [-0.3, 0.14, 24, 0], look: [0.6, 0.6, 3, 0], line: 0.8 }),
   hair: material({ type: 2, base: hex('#87636f'), shade: hex('#5f434f'), spec: hex('#ad8893'), outline: hex('#3a232d'), ramp: [-0.06, 0.3, 0, 0.8], look: [0, 0.45, 2.4, 0.1], rim: hex('#2c2024'), line: 0.62 }),
+  // 그림을 입히는 머리카락 면. 펜선은 그림에 들어 있어 외곽선을 따로 그리지 않는다.
+  hairCard: material({ type: 9, base: hex('#87636f'), shade: hex('#5f434f'), outline: hex('#3a232d'), line: 0, cast: false }),
   white: material({ base: hex('#fff8f5'), shade: hex('#ecd9e0'), outline: hex('#a38894'), ramp: [0.0, 0.17, 24, 0], rim: hex('#141014') }),
   flower: material({ base: hex('#fffdfb'), shade: hex('#ecdcea'), outline: hex('#b497ad'), ramp: [-0.1, 0.2, 24, 0], rim: hex('#0c0a0c'), line: 0.8 }),
   navy: material({ base: hex('#5e5071'), shade: hex('#41334f'), outline: hex('#251b2e'), ramp: [0.02, 0.15, 24, 0], rim: hex('#50456a') }),
