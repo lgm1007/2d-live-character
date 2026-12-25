@@ -142,8 +142,11 @@ function lock(mesh, o) {
       const T = normalize(sub(path(Math.min(1, v + e)), path(Math.max(0, v - e))));
       const N = orthogonal(outward(p), T);
       const Bv = cross(T, N);
-      const side = (u - 0.5) * w;
-      const cup = (1 - (2 * u - 1) ** 2) * w * 0.14 + lift;
+      // 뿌리는 좁고 납작하게 해서 그림을 입힌 윗면 아래에 숨긴다(넓은 채로 두면 둥근 정수리 위로 삐져나온다).
+      const open = smoothstep(0.04, 0.3, v);
+      const wv = w * (0.1 + 0.9 * open);
+      const side = (u - 0.5) * wv;
+      const cup = ((1 - (2 * u - 1) ** 2) * wv * 0.14 + lift) * open - 0.008 * (1 - open);
       const q = [p[0] + Bv[0] * side + N[0] * cup, p[1] + Bv[1] * side + N[1] * cup, p[2] + Bv[2] * side + N[2] * cup];
       return { p: q, skin: o.skin(q), prm: [0, 1, 0, 0], tan: T, uv: atlasUV(rect, flip ? 1 - u : u, v) };
     }, 0.0012);
@@ -449,7 +452,7 @@ export function buildHair(parts) {
     const ext = 1.15 + 0.05 * rand();
     const end = 3.0 + 3.2 * rand();
     lock(hair, {
-      pts: [hs(a, 0.9, 0.03), hs(a, 0.6, 0.042), hs(a, 0.38, 0.046), ...rowsTo(0.3, end).map((r) => down(ca, r, r === end ? ext * 1.04 : ext))],
+      pts: [hs(a, 0.42, 0.03), hs(a, 0.36, 0.046), ...rowsTo(0.3, end).map((r) => down(ca, r, r === end ? ext * 1.04 : ext))],
       w: 0.022,
       th: 0.011,
       tipFrom: 0.4,
@@ -471,7 +474,7 @@ export function buildHair(parts) {
     const start = 0.45 + 0.35 * rand();
     const end = 0.8 + 2.6 * rand();
     lock(hair, {
-      pts: [hs(a, start, 0.03), hs(a, start - 0.14, 0.044), hs(a, 0.3, 0.046), ...rowsTo(0.35, end).map((r) => down(ca, r, r === end ? ext * 1.08 : ext))],
+      pts: [hs(a, 0.4, 0.03), hs(a, 0.33, 0.046), ...rowsTo(0.35, end).map((r) => down(ca, r, r === end ? ext * 1.08 : ext))],
       w: 0.006 + 0.005 * rand(),
       th: 0.004,
       tipFrom: 0.25,

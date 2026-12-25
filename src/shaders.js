@@ -246,9 +246,10 @@ void main() {
     }
   } else if (uMat == 4) {
     // 줄무늬 리본
-    float st = abs(fract(vUV.x * 3.5 + 0.25) - 0.5);
-    float aa = fwidth(vUV.x * 3.5);
-    float m = 1.0 - smoothstep(0.16 - aa, 0.16 + aa, st);
+    // 원화의 리본: 양쪽 가장자리 안쪽에 가는 밝은 줄이 한 줄씩 있다.
+    float st = min(abs(vUV.x - 0.17), abs(vUV.x - 0.83));
+    float aa = fwidth(vUV.x);
+    float m = 1.0 - smoothstep(0.022 - aa, 0.022 + aa, st);
     base = mix(base, uAlt, m);
     shade = mix(shade, uAlt2, m);
   } else if (uMat == 6) {
@@ -269,6 +270,11 @@ void main() {
     base = mix(base, shade, soft);
     base = mix(base, shade * vec3(0.8, 0.74, 0.82), ln * 0.75);
     shade = mix(shade, shade * vec3(0.8, 0.74, 0.82), ln * 0.75);
+  } else if (uMat == 10) {
+    // 꽃잎: 원화처럼 꽃 가운데 쪽이 분홍빛이다.
+    float k = smoothstep(0.72, 0.28, vUV.y) * 0.55;
+    base = mix(base, vec3(0.985, 0.80, 0.845), k);
+    shade = mix(shade, vec3(0.93, 0.72, 0.79), k);
   } else if (uMat == 7) {
     // 허리띠: 위아래 가장자리의 박음선과 가운데 띠
     float aa = fwidth(vUV.y);

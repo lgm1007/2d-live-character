@@ -23,11 +23,11 @@ function flower(parts, c, n, R, skin, rot = 0) {
     const lift = 0.2;
     const along = normalize(add(dir, scale(n, lift)));
     const up = normalize(add(n, scale(dir, -lift)));
-    ball(parts.flower, add(add(c, scale(dir, R * 0.56)), scale(n, R * 0.1)), [R * 0.37, R * 0.5, R * 0.085], {
+    ball(parts.flower, add(add(c, scale(dir, R * 0.54)), scale(n, R * 0.1)), [R * 0.41, R * 0.52, R * 0.07], {
       nu: 14, nv: 8, skin, basis: [scale(tan, -1), along, up], prm: [0.75, 1, 0, 0],
     });
   }
-  ball(parts.gold, add(c, scale(n, R * 0.16)), [R * 0.17, R * 0.17, R * 0.13], { nu: 10, nv: 6, skin, basis: [X, Y, n], prm: [0.7, 1, 0, 0] });
+  ball(parts.gold, add(c, scale(n, R * 0.14)), [R * 0.14, R * 0.14, R * 0.1], { nu: 10, nv: 6, skin, basis: [X, Y, n], prm: [0.7, 1, 0, 0] });
 }
 
 // 리본의 통통한 고리. k 매듭 자리, dir 뻗는 방향, out 두께 방향
@@ -398,8 +398,9 @@ function buildHairOrnament(parts) {
   const rigid = rigidFit(base);
   parts.ribbon.warp = rigid;
   // 고리 둘: 하나는 꽃 위 바깥으로, 하나는 옆으로 뻗어 꽃 뒤에서 보인다.
-  bowLoop(parts.ribbon, K, mixDir(0.66, 0.72, -0.12), out, 0.052, 0.046, 0.015, HEAD, 0.003);
-  bowLoop(parts.ribbon, K, mixDir(0.97, -0.16, -0.12), out, 0.05, 0.044, 0.015, HEAD, -0.003);
+  // 납작한 띠가 접힌 고리: 하나는 꽃 위 바깥으로, 하나는 옆 아래로 뻗는다.
+  bowLoop(parts.ribbon, K, mixDir(0.86, 0.5, -0.1), out, 0.052, 0.04, 0.008, HEAD, 0.003);
+  bowLoop(parts.ribbon, K, mixDir(0.88, -0.46, -0.1), out, 0.05, 0.038, 0.008, HEAD, -0.003);
   ball(parts.ribbon, add(K, scale(out, 0.004)), [0.009, 0.01, 0.008], { nu: 10, nv: 6, skin: HEAD });
   // 늘어진 끈 두 가닥
   parts.ribbon.warp = (p) => {
@@ -413,17 +414,17 @@ function buildHairOrnament(parts) {
     const c = chainByName(name);
     const skin = chainSkin(name, B.head);
     const pts = [add(K, [0.002, -0.004, 0]), add(c.points[0], [0, 0.004, 0]), c.points[1], c.points[2]];
-    ribbonTail(parts.ribbon, pts, 0.02, 0.03, {
+    ribbonTail(parts.ribbon, pts, 0.022, 0.034, {
       normal: () => face,
       skin: (cc) => skin(cc),
-      notch: 0.014,
+      notch: 0.02,
       cup: 0.5,
       nv: 14,
     });
   }
   parts.ribbon.warp = null;
   for (const m of [parts.flower, parts.gold]) m.warp = rigid;
-  flower(parts, add(base, scale(face, 0.016)), face, 0.03, HEAD, 0.5);
+  flower(parts, add(base, scale(face, 0.016)), face, 0.035, HEAD, 0.5);
   for (const m of [parts.flower, parts.gold]) m.warp = null;
 }
 
