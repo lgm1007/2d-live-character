@@ -4,6 +4,8 @@ Live2D 버츄얼 캐릭터를 만드는 프로젝트입니다. 원화 한 장을
 
 Live2D의 제작 도구와 라이브러리는 쓰지 않았습니다. 레이어 자르기부터 격자 변형, 표정과 모션까지 같은 방식을 WebGL로 직접 구현했습니다. 화면에는 상반신이 나옵니다.
 
+체험하기: https://lgm1007-playground.ourz.workers.dev/play/2d-live-character/
+
 ![시연](docs/demo.gif)
 
 ## 실행
