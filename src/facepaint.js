@@ -70,9 +70,9 @@ function drawEye(ctx, lines, e, side) {
     g.addColorStop(0, '#6b4763');
     g.addColorStop(0.26, '#68425f');
     g.addColorStop(0.46, '#80506d');
-    g.addColorStop(0.64, '#aa6e8c');
-    g.addColorStop(0.84, '#ca8aa8');
-    g.addColorStop(1, '#c084a0');
+    g.addColorStop(0.64, '#b47494');
+    g.addColorStop(0.84, '#d593b1');
+    g.addColorStop(1, '#cd8dab');
     ctx.fillStyle = g;
     ctx.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
     // 위쪽을 덮는 어두운 층

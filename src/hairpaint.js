@@ -2,11 +2,12 @@
 // 덩어리의 바깥은 투명하게 남겨, 뾰족한 끝과 갈라진 틈이 그린 모양 그대로 윤곽이 된다.
 import { clamp, rng, smoothstep } from './math.js';
 
-export const ATLAS = { w: 2048, h: 1024 };
+export const ATLAS = { w: 3072, h: 1024 };
 // 그림을 넣는 칸: [x, y, 너비, 높이] (픽셀, 위가 0)
-export const BANG_RECT = [0, 0, 1024, 1024];
+// 앞머리 칸은 머리를 한 바퀴 두른 면에 입힌다(가운데가 정면, 양 끝이 뒤통수).
+export const BANG_RECT = [0, 0, 2048, 1024];
 export const STRAND_COUNT = 4;
-export const strandRect = (i) => [1024 + 256 * (i % STRAND_COUNT), 0, 256, 1024];
+export const strandRect = (i) => [2048 + 256 * (i % STRAND_COUNT), 0, 256, 1024];
 
 // 칸 안의 자리(u: 왼쪽 0 → 오른쪽 1, v: 위 0 → 아래 1)를 텍스처 좌표로 바꾼다. 가장자리가 번지지 않게 조금 안쪽만 쓴다.
 export function atlasUV(rect, u, v) {
@@ -103,6 +104,10 @@ function clump(ctx, pts, o) {
   ctx.beginPath();
   dark.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
   ctx.stroke();
+  ctx.filter = 'blur(2px)';
+  ctx.strokeStyle = css(COL.deep, 0.3);
+  ctx.lineWidth = o.hw * 0.22;
+  ctx.stroke();
   ctx.filter = 'none';
 
   // 윤기: 가닥을 따라 놓인 밝은 조각 두엇. 아래쪽이 둥글게 끊긴다.
@@ -115,11 +120,11 @@ function clump(ctx, pts, o) {
       const i0 = at(v0 + shift);
       const i1 = at(v1 + shift);
       const off = (rand() * 2 - 1) * 0.55;
-      const sw = o.hw * (0.1 + 0.1 * rand());
+      const sw = o.hw * (0.13 + 0.12 * rand());
       const p = (i) => [mid[i][0] + (left[i][0] - mid[i][0]) * off, mid[i][1]];
       const a = p(i0);
       const b = p(i1);
-      ctx.fillStyle = css(COL.light, 0.5);
+      ctx.fillStyle = css(COL.light, 0.72);
       ctx.beginPath();
       ctx.moveTo(a[0] - sw, a[1]);
       ctx.lineTo(a[0] + sw, a[1]);
@@ -135,10 +140,10 @@ function clump(ctx, pts, o) {
   const lines = o.lines ?? 3;
   for (let k = 0; k < lines; k += 1) {
     const off = (rand() * 2 - 1) * 0.72;
-    const t0 = 0.05 + rand() * 0.35;
+    const t0 = rand() * 0.3;
     const t1 = Math.min(0.97, t0 + 0.3 + rand() * 0.5);
-    ctx.strokeStyle = css(rand() < 0.75 ? COL.deep : COL.light, 0.4 + 0.35 * rand());
-    ctx.lineWidth = 0.8 + rand() * 1.1;
+    ctx.strokeStyle = css(rand() < 0.78 ? COL.line : COL.light, 0.5 + 0.4 * rand());
+    ctx.lineWidth = 0.9 + rand() * 1.4;
     ctx.lineCap = 'round';
     ctx.beginPath();
     for (let i = Math.round(t0 * N); i <= Math.round(t1 * N); i += 1) {
@@ -198,11 +203,20 @@ function paintBangs(ctx, rect, art) {
       seed: i + 1,
       tipFrom: c.thin ? 0.3 : 0.58,
       hook: c.thin ? 0 : (tipU < 0.5 ? 0.5 : -0.5) * (Math.abs(tipU - 0.5) < 0.12 ? -1 : 1),
-      lines: c.thin ? 0 : 4,
+      lines: c.thin ? 0 : 6,
       pen: c.thin ? 1.6 : 2.6,
       shine: c.thin ? null : shine,
     });
   }
+  // 가르마가 있는 정수리 쪽은 짙다. 이미 칠한 자리에만 얹는다.
+  ctx.globalCompositeOperation = 'source-atop';
+  const root = ctx.createLinearGradient(0, y0, 0, y0 + H * 0.16);
+  root.addColorStop(0, css(COL.deep, 0.6));
+  root.addColorStop(0.45, css(COL.shade, 0.28));
+  root.addColorStop(1, css(COL.shade, 0));
+  ctx.fillStyle = root;
+  ctx.fillRect(x0, y0, W, H * 0.16);
+  ctx.globalCompositeOperation = 'source-over';
   ctx.restore();
 }
 
@@ -214,30 +228,27 @@ function paintStrand(ctx, rect, seed) {
   ctx.beginPath();
   ctx.rect(x0, y0, W, H);
   ctx.clip();
-  const parts = 3;
-  const order = [0, 2, 1];
-  for (const k of order) {
-    const f = (k + 0.5) / parts;
-    const cx = x0 + W * (0.2 + 0.6 * f);
-    const end = y0 + H * (k === 1 ? 0.985 : 0.8 + 0.14 * rand());
-    const sway = (rand() - 0.5) * W * 0.16;
+  // 곁가닥(먼저 끝난다) → 큰 덩어리 → 실 같은 가닥 순서로 그린다.
+  const side = rand() < 0.5 ? -1 : 1;
+  const specs = [
+    { cx: 0.5 + side * 0.2, hw: 0.2, end: 0.74 + 0.14 * rand(), lines: 3, pen: 1.8, tipFrom: 0.6 },
+    { cx: 0.5 - side * 0.06, hw: 0.34, end: 0.985, lines: 7, pen: 2.4, tipFrom: 0.7 },
+    { cx: 0.5 - side * 0.3, hw: 0.045, end: 0.8 + 0.15 * rand(), lines: 0, pen: 1.4, tipFrom: 0.3 },
+    { cx: 0.5 + side * 0.36, hw: 0.035, end: 0.6 + 0.2 * rand(), lines: 0, pen: 1.3, tipFrom: 0.3 },
+  ];
+  specs.forEach((sp, k) => {
+    const cx = x0 + W * sp.cx;
+    const end = y0 + H * sp.end;
+    const sway = (rand() - 0.5) * W * 0.14;
     const pts = [
-      [x0 + W * (0.36 + 0.28 * f), y0 + 2],
+      [x0 + W * (0.5 + (sp.cx - 0.5) * 0.7), y0 + 2],
       [cx, y0 + H * 0.25],
-      [cx + sway * 0.4, y0 + H * 0.55],
-      [cx + sway, end - H * 0.12],
-      [cx + sway * 1.6, end],
+      [cx + sway * 0.4, y0 + H * 0.5],
+      [cx + sway, end - H * 0.14],
+      [cx + sway * 1.8, end],
     ];
-    clump(ctx, pts, {
-      hw: W * (k === 1 ? 0.27 : 0.2),
-      seed: seed * 10 + k,
-      tipFrom: 0.72,
-      hook: (rand() - 0.5) * 1.6,
-      lines: 3,
-      pen: k === 1 ? 2.2 : 1.6,
-      lineFrom: 0.02,
-    });
-  }
+    clump(ctx, pts, { hw: W * sp.hw, seed: seed * 10 + k, tipFrom: sp.tipFrom, hook: (rand() - 0.5) * 2.2, lines: sp.lines, pen: sp.pen, lineFrom: 0.02 });
+  });
   ctx.restore();
 }
 
