@@ -435,8 +435,8 @@ function buildEarrings(parts) {
     const c = chainByName(s > 0 ? 'earringL_' : 'earringR_');
     const skin = [c.joints[0], 1];
     for (const m of [parts.flower, parts.gold]) m.warp = headFit;
-    ball(parts.gold, [0.084 * s, 1.3495, -0.0085], [0.0022, 0.0045, 0.0022], { nu: 8, nv: 5, skin, prm: [0.5, 1, 0, 0] });
-    flower(parts, [0.0852 * s, 1.3375, -0.0075], normalize([0.78 * s, 0.05, 0.62]), 0.0115, skin, 0.3);
+    ball(parts.gold, [0.091 * s, 1.3495, -0.0105], [0.0022, 0.0045, 0.0022], { nu: 8, nv: 5, skin, prm: [0.5, 1, 0, 0] });
+    flower(parts, [0.0922 * s, 1.3375, -0.0095], normalize([0.78 * s, 0.05, 0.62]), 0.0115, skin, 0.3);
     for (const m of [parts.flower, parts.gold]) m.warp = null;
   }
 }
