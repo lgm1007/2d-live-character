@@ -36,13 +36,27 @@
         for (let i = 3; i < lid.data.length; i += 4) lid.data[i] = 255;
         const out = cut(s.getImageData(0, 0, CROP.w, CROP.h), lid);
         const row = document.getElementById('row');
+        // ?view=x,y,w,h,k 를 주면 그 자리만 k 배로 키워 보여 준다(자리는 잘라 낸 그림의 화소).
+        const view = p.get('view')?.split(',').map(Number);
         const add = (name, data) => {
           const c = document.createElement('canvas');
           c.width = CROP.w; c.height = CROP.h;
           c.getContext('2d').putImageData(data, 0, 0);
           if (show.includes(name)) {
             const f = document.createElement('figure');
-            f.append(c, name);
+            let shown = c;
+            if (view) {
+              const [x, y, w, h, k] = view;
+              shown = document.createElement('canvas');
+              shown.width = w * k; shown.height = h * k;
+              const g = shown.getContext('2d');
+              g.imageSmoothingEnabled = false;
+              g.drawImage(c, x, y, w, h, 0, 0, w * k, h * k);
+              g.font = '10px monospace';
+              for (let gx = Math.ceil(x / 10) * 10; gx < x + w; gx += 10) { g.fillStyle = 'rgba(255,0,0,.3)'; g.fillRect((gx - x) * k, 0, 1, h * k); g.fillStyle = '#c00'; g.fillText(gx, (gx - x) * k + 2, 10); }
+              for (let gy = Math.ceil(y / 10) * 10; gy < y + h; gy += 10) { g.fillStyle = 'rgba(255,0,0,.3)'; g.fillRect(0, (gy - y) * k, w * k, 1); g.fillStyle = '#c00'; g.fillText(gy, 2, (gy - y) * k - 2); }
+            }
+            f.append(shown, name);
             row.append(f);
           }
           return c;
@@ -52,6 +66,8 @@
         add('mask', out.debug.mask);
         add('all', out.debug.all);
         add('diff', out.debug.diff);
+        add('closed', out.debug.closed);
+        add('eyeMask', out.debug.eyeMask);
         window.result = { stats: out.stats };
         window.layers = urls;
         document.title = 'ready';
