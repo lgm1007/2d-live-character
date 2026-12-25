@@ -149,7 +149,7 @@ for (const [S, s] of [['L', 1], ['R', -1]]) {
   chain(`bang${S}_`, 'head', [[0.042, 1.452, 0.066], [0.046, 1.384, 0.08]].map((p) => sided(p, s)), {
     stiffness: 4.2, drag: 0.45, gravity: 0.2, radius: 0.006, group: 'bang',
   });
-  chain(`earring${S}_`, 'head', [[0.0855, 1.35, -0.006], [0.0855, 1.323, -0.006]].map((p) => sided(p, s)), {
+  chain(`earring${S}_`, 'head', [[0.0835, 1.354, -0.006], [0.0835, 1.327, -0.006]].map((p) => sided(p, s)), {
     stiffness: 1.2, drag: 0.25, gravity: 0.9, radius: 0.004, group: 'small',
   });
   chain(`neckTail${S}_`, 'chest', [[0.006, 1.21, 0.07], [0.03, 1.132, 0.08]].map((p) => sided(p, s)), {

@@ -24,7 +24,7 @@ mat4 skinMatrix() {
 vec3 restPos() {
   vec3 p = aPos;
   if (uMorph.x > 0.001) {
-    vec2 d = vec2(abs(p.x) - 0.054, p.y - 1.31);
+    vec2 d = vec2(abs(p.x) - 0.052, p.y - 1.312);
     float w = exp(-dot(d, d) / 0.00042) * smoothstep(0.02, 0.05, p.z);
     p += aNrm * w * uMorph.x * 0.0085;
   }

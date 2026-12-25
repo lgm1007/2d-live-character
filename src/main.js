@@ -537,6 +537,13 @@ window.liveCharacter = {
   pose(p) {
     animator.debugPose = p || null;
   },
+  // 얼굴 그림을 그리는 캔버스와 그 배치(확인용)
+  get faceCanvas() {
+    return animator.face.canvas;
+  },
+  get faceLayout() {
+    return { ...animator.face.layout, tex: { ...TEX } };
+  },
   // 눈 깜빡임을 끄거나 켠다(화면을 찍을 때 쓴다).
   blink(on) {
     animator.blinkAt = on ? animator.time + 1 : Infinity;
