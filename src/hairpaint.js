@@ -210,12 +210,12 @@ function paintBangs(ctx, rect, art) {
   }
   // 가르마가 있는 정수리 쪽은 짙다. 이미 칠한 자리에만 얹는다.
   ctx.globalCompositeOperation = 'source-atop';
-  const root = ctx.createLinearGradient(0, y0, 0, y0 + H * 0.16);
-  root.addColorStop(0, css(COL.deep, 0.6));
-  root.addColorStop(0.45, css(COL.shade, 0.28));
+  const root = ctx.createLinearGradient(0, y0, 0, y0 + H * 0.11);
+  root.addColorStop(0, css(COL.shade, 0.42));
+  root.addColorStop(0.5, css(COL.shade, 0.18));
   root.addColorStop(1, css(COL.shade, 0));
   ctx.fillStyle = root;
-  ctx.fillRect(x0, y0, W, H * 0.16);
+  ctx.fillRect(x0, y0, W, H * 0.11);
   ctx.globalCompositeOperation = 'source-over';
   ctx.restore();
 }

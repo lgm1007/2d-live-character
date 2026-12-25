@@ -382,18 +382,24 @@ function buildBackBow(parts) {
 
 function buildHairOrnament(parts) {
   const HEAD = [B.head, 1];
-  const a = 70 * DEG;
-  const base = headSurface(a, 0.82, 0.034);
-  const hn = headNormal(a, 0.82);
-  const face = normalize([hn[0] * 0.55 + 0.22, hn[1] * 0.55 + 0.12, hn[2] * 0.55 + 0.62]);
+  // 원화의 자리: 귀 위쪽 옆머리. 그림을 입힌 머리카락 면보다 바깥에 둔다.
+  const a = 58 * DEG;
+  const base = headSurface(a, 0.75, 0.045);
+  const hn = headNormal(a, 0.75);
+  // 꽃은 원화처럼 거의 정면을 본다.
+  const face = normalize([hn[0] * 0.35 + 0.15, hn[1] * 0.35 + 0.1, hn[2] * 0.35 + 0.8]);
+  const right = normalize(cross([0, 1, 0], face));
+  const up = cross(face, right);
   // 줄무늬 리본: 꽃 뒤의 고리 둘
-  const K = add(base, [0.006, 0.0, -0.012]);
-  const out = normalize([hn[0] + 0.2, hn[1], hn[2] + 0.3]);
+  const K = add(add(base, scale(right, 0.012)), scale(face, -0.004));
+  const out = face;
+  const mixDir = (r, u, f) => normalize(add(add(scale(right, r), scale(up, u)), scale(face, f)));
   // 치수는 처음 크기로 적고, 넣을 때 머리 크기에 맞춰 옮긴다. 고리와 꽃은 모양이 찌그러지지 않게 통째로 옮긴다.
   const rigid = rigidFit(base);
   parts.ribbon.warp = rigid;
-  bowLoop(parts.ribbon, K, normalize([0.5, 0.8, -0.34]), out, 0.064, 0.052, 0.017, HEAD, 0.004);
-  bowLoop(parts.ribbon, K, normalize([0.84, -0.14, -0.52]), out, 0.062, 0.05, 0.017, HEAD, -0.004);
+  // 고리 둘: 하나는 꽃 위 바깥으로, 하나는 옆으로 뻗어 꽃 뒤에서 보인다.
+  bowLoop(parts.ribbon, K, mixDir(0.66, 0.72, -0.12), out, 0.052, 0.046, 0.015, HEAD, 0.003);
+  bowLoop(parts.ribbon, K, mixDir(0.97, -0.16, -0.12), out, 0.05, 0.044, 0.015, HEAD, -0.003);
   ball(parts.ribbon, add(K, scale(out, 0.004)), [0.009, 0.01, 0.008], { nu: 10, nv: 6, skin: HEAD });
   // 늘어진 끈 두 가닥
   parts.ribbon.warp = (p) => {
@@ -407,8 +413,8 @@ function buildHairOrnament(parts) {
     const c = chainByName(name);
     const skin = chainSkin(name, B.head);
     const pts = [add(K, [0.002, -0.004, 0]), add(c.points[0], [0, 0.004, 0]), c.points[1], c.points[2]];
-    ribbonTail(parts.ribbon, pts, 0.023, 0.032, {
-      normal: () => normalize([0.5, 0.08, 0.86]),
+    ribbonTail(parts.ribbon, pts, 0.02, 0.03, {
+      normal: () => face,
       skin: (cc) => skin(cc),
       notch: 0.014,
       cup: 0.5,
@@ -417,7 +423,7 @@ function buildHairOrnament(parts) {
   }
   parts.ribbon.warp = null;
   for (const m of [parts.flower, parts.gold]) m.warp = rigid;
-  flower(parts, add(base, scale(face, 0.016)), face, 0.039, HEAD, 0.5);
+  flower(parts, add(base, scale(face, 0.016)), face, 0.03, HEAD, 0.5);
   for (const m of [parts.flower, parts.gold]) m.warp = null;
 }
 

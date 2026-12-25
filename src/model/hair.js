@@ -34,7 +34,7 @@ function faceAH(x, up) {
 }
 
 // 그림을 입히는 머리 윗면이 덮는 범위: 머리를 한 바퀴(±180도) 두르고 정수리에서 눈 아래 높이까지 내려온다.
-const BANG = { a: 180, top: 0.997, bottom: 0.33 };
+const BANG = { a: 180, top: 1.0, bottom: 0.33 };
 // 정면에서 잰 자리를 앞머리 그림의 좌표(u: 왼쪽 0 → 오른쪽 1, v: 위 0 → 아래 1)로
 function bangUV(x, up) {
   const [a, h] = faceAH(x, up);
@@ -261,7 +261,8 @@ export function buildHair(parts) {
     const h = lerp(BANG.top, BANG.bottom, v);
     // 정수리에서는 두피 면 위에 얹히고, 이마 아래로는 살에 가깝게 붙는다. 옆은 두피 면이 두꺼워 더 띄운다.
     const off = lerp(0.027, 0.011, smoothstep(0.8, 0.46, h)) + 0.026 * smoothstep(50, 95, Math.abs(aDeg)) * smoothstep(0.4, 0.7, h) * smoothstep(0.98, 0.64, h);
-    const p = hs(aDeg, h, off);
+    // 꼭대기는 한 점으로 모아 닫는다(열려 있으면 고개를 숙였을 때 정수리가 파여 보인다).
+    const p = v === 0 ? [0, CROWN_Y + 0.029, -0.006] : hs(aDeg, Math.min(h, 0.985), off);
     const name = aDeg > 14 ? 'bangL_' : aDeg < -14 ? 'bangR_' : 'bangC_';
     // 앞쪽만 앞머리 사슬을 따라 흔들리고 옆과 뒤는 머리에 붙어 있다.
     const skin = Math.abs(aDeg) < 100 ? bang(name)(p) : head;
@@ -491,7 +492,6 @@ export function buildHair(parts) {
     return [B.head, 1 - k, ahoge.joints[0], k];
   };
   lock(hair, { pts: [[0.002, 1.508, 0.006], [0.004, 1.52, 0.012], [0.012, 1.526, 0.02], [0.021, 1.521, 0.026]], w: 0.006, th: 0.004, tipFrom: 0.3, skin: ah, nv: 12, nu: 6, line: 0.6 });
-  lock(hair, { pts: [[-0.004, 1.508, 0.0], [-0.01, 1.517, 0.004], [-0.019, 1.517, 0.008]], w: 0.005, th: 0.0035, tipFrom: 0.3, skin: ah, nv: 10, nu: 6, line: 0.6 });
 
   hair.warp = null;
   card.warp = null;
