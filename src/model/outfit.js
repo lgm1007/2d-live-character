@@ -400,8 +400,9 @@ function buildHairOrnament(parts) {
   parts.ribbon.warp = rigid;
   // 고리 둘: 하나는 꽃 위 바깥으로, 하나는 옆으로 뻗어 꽃 뒤에서 보인다.
   // 납작한 띠가 접힌 고리: 하나는 꽃 위 바깥으로, 하나는 옆 아래로 뻗는다.
-  bowLoop(parts.ribbon, K, mixDir(0.86, 0.5, -0.06), out, 0.062, 0.05, 0.009, HEAD, 0.003);
-  bowLoop(parts.ribbon, K, mixDir(0.88, -0.46, -0.06), out, 0.06, 0.048, 0.009, HEAD, -0.003);
+  // 시트의 리본: 양옆으로 뻗은 고리 둘(안쪽 고리는 꽃에 가린다)과 아래로 늘어진 끈 둘
+  bowLoop(parts.ribbon, K, mixDir(0.95, 0.3, -0.05), out, 0.05, 0.046, 0.009, HEAD, 0.002);
+  bowLoop(parts.ribbon, K, mixDir(-0.9, 0.36, -0.08), out, 0.044, 0.042, 0.009, HEAD, 0.002);
   ball(parts.ribbon, add(K, scale(out, 0.004)), [0.009, 0.01, 0.008], { nu: 10, nv: 6, skin: HEAD });
   // 늘어진 끈 두 가닥
   parts.ribbon.warp = (p) => {

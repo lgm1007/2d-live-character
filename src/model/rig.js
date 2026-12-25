@@ -204,8 +204,8 @@ for (const [S, s] of [['L', 1], ['R', -1]]) {
 chain('bangC_', 'head', [[0, 1.458, 0.076], [0, 1.386, 0.09]], { stiffness: 4.2, drag: 0.45, gravity: 0.2, radius: 0.006, group: 'bang', fit: hairFit });
 chain('ahoge_', 'head', [[0.004, 1.51, 0.006], [0.016, 1.526, 0.02]], { stiffness: 5, drag: 0.5, gravity: 0.05, radius: 0, group: 'small', fit: hairFit });
 // 머리 장식 리본의 늘어진 끈 두 가닥
-chain('ribbonA_', 'head', [[0.130, 1.460, -0.039], [0.138, 1.410, -0.043], [0.142, 1.362, -0.047]], { stiffness: 2.8, drag: 0.32, gravity: 0.4, radius: 0.006, group: 'cloth', fit: headFit });
-chain('ribbonB_', 'head', [[0.134, 1.462, -0.051], [0.152, 1.422, -0.063], [0.168, 1.380, -0.075]], { stiffness: 3.4, drag: 0.32, gravity: 0.3, radius: 0.006, group: 'cloth', fit: headFit });
+chain('ribbonA_', 'head', [[0.128, 1.462, -0.039], [0.134, 1.425, -0.042], [0.136, 1.388, -0.045]], { stiffness: 2.8, drag: 0.32, gravity: 0.4, radius: 0.006, group: 'cloth', fit: headFit });
+chain('ribbonB_', 'head', [[0.134, 1.464, -0.049], [0.148, 1.43, -0.059], [0.16, 1.394, -0.069]], { stiffness: 3.4, drag: 0.32, gravity: 0.3, radius: 0.006, group: 'cloth', fit: headFit });
 // 치마 앞의 꽃 달린 끈
 chain('strap_', 'hips', [0.02, 0.38, 0.66].map((v) => skirtPoint(32 * DEG, v, 0.01)), { stiffness: 2.6, drag: 0.36, gravity: 0.6, radius: 0.012, group: 'cloth' });
 
