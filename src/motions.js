@@ -116,7 +116,7 @@ export const MOTIONS = [
       add(o, 'lowerArmL', [-140 * k, 0, -40 * k, 0]);
       o.handL = mixHand(HANDS.relax, HANDS.point, k);
       o.hips = [-0.006 * k, 0, 0];
-      o.faceExtra = { browY: 0.4, browCurve: 0.8, mouthW: 0.34, mouthOpen: 0.3, mouthCurve: 0.1, mouthRound: 1, wide: 1.04 };
+      o.faceExtra = { browY: 0.4, browCurve: 0.8, mouthW: 0.42, mouthOpen: 0.45, mouthCurve: 0.1, mouthRound: 1, wide: 1.04 };
       o.faceMix = k;
     },
   },
@@ -217,7 +217,7 @@ export const MOTIONS = [
       o.footR.pitch = -8 * stomp;
       o.face = 'angry';
       o.faceMix = pulse(t, 0.05, 0.3, 2.85, 3.25);
-      o.faceExtra = { puff: 1 - turn * 0.2, openL: 0.92 * (1 - turn), openR: 0.92 * (1 - turn), mouthW: lerp(0.4, 0.3, turn) };
+      o.faceExtra = { puff: 1 - turn * 0.2, openL: 0.92 * (1 - turn), openR: 0.92 * (1 - turn), mouthW: lerp(0.56, 0.46, turn) };
       o.look = 1 - turn;
     },
   },
@@ -298,7 +298,7 @@ export const MOTIONS = [
       o.footR.pitch = 42 * step;
       o.footR.yaw = -14 * step;
       o.footL.yaw = 8 * step;
-      o.faceExtra = { openL: 1 - bow, openR: 1 - bow, smileL: 0.45 * bow, smileR: 0.45 * bow, mouthCurve: 1, mouthW: 0.7, blush: 0.95 };
+      o.faceExtra = { openL: 1 - bow, openR: 1 - bow, smileL: 0.45 * bow, smileR: 0.45 * bow, mouthCurve: 1, mouthW: 1.0, blush: 1 };
       o.faceMix = pulse(t, 0.3, 0.8, 2.7, 3.3);
       o.look = 1 - 0.8 * bow;
     },

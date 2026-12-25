@@ -2,6 +2,7 @@ import { Renderer } from './renderer.js';
 import { Skeleton } from './skeleton.js';
 import { Animator } from './animator.js';
 import { FACES } from './face.js';
+import { TEX } from './facepaint.js';
 import { MOTIONS } from './motions.js';
 import { buildModel } from './model/index.js';
 import { STAGE } from './model/palette.js';
@@ -31,6 +32,7 @@ const FRAMES = {
   full: { name: '전신', y0: -0.045, y1: 1.6, half: 0.37, pitch: 0.06 },
   half: { name: '반신', y0: 0.63, y1: 1.59, half: 0.34, pitch: 0.035 },
   bust: { name: '상반신', y0: 1.02, y1: 1.595, half: 0.26, pitch: 0.02 },
+  face: { name: '얼굴', y0: 1.245, y1: 1.5, half: 0.13, pitch: 0 },
 };
 const VIEWS = [
   { id: 'front', name: '정면', yaw: 0 },
@@ -232,6 +234,9 @@ function layout() {
   const ph = Math.max(2, Math.round(H * ratio));
   let shadow = LEVELS[level].shadow;
   if (W * H < 130000) shadow = Math.min(shadow, 1024);
+  // 얼굴 그림은 화면에 크게 보일 때만 큰 해상도로 그린다.
+  const faceSize = ph >= 400 ? 1024 : 512;
+  if (animator.face.size !== faceSize) animator.face.resize(faceSize);
   renderer.setQuality({ shadow });
   renderer.resize(pw, ph);
   view = { W, H, ratio: pw / W, right, bottom };
@@ -284,11 +289,12 @@ function step(dt) {
     cam: eye,
     projScale: ((H * view.ratio) / 2) * proj[5],
     lineScale: clamp(view.ratio * Math.min(1, Math.max(0.6, H / 620)), 0.6, 2.2),
-    face: animator.face.uniforms,
+    face: animator.face,
+    faceRect: [TEX.s0, TEX.y0, 1 / TEX.size],
     morph: animator.face.now.puff,
     feet: animator.feet(),
     head,
-    hairRing: 0.5,
+    hairRing: 0.4,
     stage: STAGE,
     glow: [cam.sx, 0.12 + cam.sy, 0.95, 0.14],
     center: [0, 0.85, 0],

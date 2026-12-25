@@ -103,6 +103,7 @@ export class Renderer {
 
     this.boneTex = gl.createTexture();
     this.boneRows = 0;
+    this.faceTex = null;
     this.makeShadow(this.shadowSize);
   }
 
@@ -208,6 +209,41 @@ export class Renderer {
       }
     };
     setTimeout(poll, 4);
+  }
+
+  // 얼굴 그림이 바뀌었으면 텍스처로 올린다.
+  uploadFace(face) {
+    const gl = this.gl;
+    if (!this.faceTex) {
+      this.faceTex = [gl.createTexture(), gl.createTexture()];
+      this.faceVersion = -1;
+      const ext = gl.getExtension('EXT_texture_filter_anisotropic');
+      for (const tex of this.faceTex) {
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+      }
+    }
+    if (face.canvas && face.version !== this.faceVersion) {
+      this.faceVersion = face.version;
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      [face.canvas, face.lines].forEach((canvas, i) => {
+        gl.bindTexture(gl.TEXTURE_2D, this.faceTex[i]);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+        gl.generateMipmap(gl.TEXTURE_2D);
+      });
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    }
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.faceTex[0]);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, this.faceTex[1]);
+    gl.activeTexture(gl.TEXTURE0);
   }
 
   drawParts(prog, each) {
@@ -317,14 +353,10 @@ export class Renderer {
     gl.uniform3fv(m.u.uRimDir, this.rimDir);
     gl.uniform1i(m.u.uMode, 0);
     gl.uniform1f(m.u.uDepthPull, 0);
-    const f = s.face;
-    gl.uniform4fv(m.u.uFaceA, f.a);
-    gl.uniform4fv(m.u.uFaceB, f.b);
-    gl.uniform4fv(m.u.uEyeP, f.eyeP);
-    gl.uniform4fv(m.u.uEyeQ, f.eyeQ);
-    gl.uniform4fv(m.u.uBrow, f.brow);
-    gl.uniform4fv(m.u.uMouth, f.mouth);
-    gl.uniform4fv(m.u.uFaceFx, f.fx);
+    this.uploadFace(s.face);
+    gl.uniform1i(m.u.uFaceTex, 2);
+    gl.uniform1i(m.u.uLineTex, 3);
+    gl.uniform4f(m.u.uFaceRect, s.faceRect[0], s.faceRect[1], s.faceRect[2], 0);
     gl.uniform4f(m.u.uHairC, s.head[0], s.head[1], s.head[2], s.hairRing ?? 0.5);
     const setMaterial = (mat) => {
       gl.uniform1i(m.u.uMat, mat.type);

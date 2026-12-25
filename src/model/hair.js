@@ -98,7 +98,7 @@ function lock(mesh, o) {
       return [Math.cos(a) * th, Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.85 * w];
     },
     skin: (t, p) => o.skin(p),
-    prm: (t, a) => [(o.line ?? 1) * (0.5 + 0.5 * profile(t)), lerp(ao, 1, smoothstep(-0.3, 0.5, Math.cos(a))), 0, 0],
+    prm: (t, a) => [(o.line ?? 1) * (0.5 + 0.5 * profile(t)), lerp(ao, 1, smoothstep(0.1, 0.85, Math.cos(a))), 0, 0],
     uv: (u, v) => [seed * 0.137 + u * 0.085, v],
     capStart: true,
     capEnd: true,
@@ -128,7 +128,7 @@ export function buildHair(parts) {
     const off = lerp(0.005 + 0.014 * smoothstep(50, 100, d), full, smoothstep(0, 0.25, v));
     const p = headSurface(a, h, off);
     const q = headSurface(a, Math.max(0.01, h - 0.02), off);
-    return { p, skin: head, tan: normalize(sub(q, p)), prm: [0.9, 0.9, 0, 0], uv: [u * 2.4, v] };
+    return { p, skin: head, tan: normalize(sub(q, p)), prm: [0.9 * smoothstep(0.12, 0.4, v), 0.9, 0, 0], uv: [u * 2.4, v] };
   }, { closeU: true, capV1: true });
 
   /* ----- 앞머리 ----- */
@@ -141,44 +141,70 @@ export function buildHair(parts) {
     };
   };
   // 이마를 덮는 밑층
-  for (const [name, a0, a1, tip] of [['bangC_', 0, -1, 0.56], ['bangL_', 14, 24, 0.55], ['bangR_', -14, -25, 0.56]]) {
+  for (const [name, a0, a1, tip] of [['bangC_', -2, 3, 0.6], ['bangL_', 12, 26, 0.58], ['bangR_', -14, -28, 0.58]]) {
     lock(hair, {
-      pts: [hs(a0, 0.97, 0.016), hs(lerp(a0, a1, 0.5), 0.85, 0.023), hs(a1, 0.7, 0.022), hs(a1, tip, 0.012)],
-      w: 0.066,
+      pts: [hs(a0, 0.97, 0.016), hs(lerp(a0, a1, 0.5), 0.85, 0.022), hs(a1, 0.72, 0.021), hs(a1, tip, 0.012)],
+      w: 0.07,
       th: 0.01,
-      tipFrom: 0.75,
+      tipFrom: 0.8,
       tipPow: 0.6,
       skin: bang(name),
       nv: 14,
       ao: 0.8,
-      line: 0.6,
+      line: 0.5,
     });
   }
-  // [사슬, 뿌리 각, 가운데 각, 끝 각, 끝 높이, 너비]
-  const bangs = [
-    ['bangC_', 2, -6, -2, 0.405, 0.04],
-    ['bangC_', 7, 11, 8, 0.455, 0.024],
-    ['bangL_', 10, 20, 15, 0.43, 0.04],
-    ['bangR_', -9, -21, -16, 0.44, 0.04],
-    ['bangC_', -5, -12, -9.5, 0.47, 0.02],
-    ['bangL_', 20, 35, 31, 0.415, 0.038],
-    ['bangR_', -20, -36, -32, 0.42, 0.038],
-    ['bangL_', 16, 27, 23.5, 0.465, 0.02],
-    ['bangR_', -17, -29, -25.5, 0.47, 0.02],
-    ['bangC_', 1, 3, 4.5, 0.44, 0.014],
+  // 가르마(정면에서 볼 때 가운데보다 조금 왼쪽)에서 양옆으로 쓸려 내려오는 앞머리.
+  // [뿌리 각, 휘는 곳의 각, 끝 각, 끝 높이, 너비]
+  const sweeps = [
+    [-5, 1, 4, 0.38, 0.03],
+    [-4.5, 8, 12, 0.44, 0.036],
+    [-4, 16, 21, 0.455, 0.036],
+    [-3, 24, 30, 0.42, 0.036],
+    [-2, 32, 39, 0.445, 0.034],
+    [0, 40, 48, 0.39, 0.03],
+    [-6, -5, -3.5, 0.5, 0.03],
+    [-7, -12, -12, 0.465, 0.03],
+    [-7.5, -20, -22, 0.425, 0.036],
+    [-8, -29, -32, 0.455, 0.036],
+    [-9, -38, -42, 0.41, 0.034],
+    [-10, -46, -51, 0.385, 0.028],
   ];
-  for (const [name, a0, a1, a2, tip, w] of bangs) {
+  // 그 위에 얹히는 가는 가닥
+  const fine = [
+    [-5, 4, 8, 0.47, 0.012],
+    [-3.5, 20, 25.5, 0.46, 0.012],
+    [-1, 36, 43.5, 0.43, 0.011],
+    [-6.5, -8, -6, 0.5, 0.01],
+    [-8, -24.5, -27, 0.46, 0.012],
+    [-9.5, -42, -46.5, 0.42, 0.011],
+  ];
+  const strand = ([a0, a1, a2, tip, w], lift, thin) => {
+    const name = a2 > 8 ? 'bangL_' : a2 < -8 ? 'bangR_' : 'bangC_';
+    const dir = Math.sign(a2 - a0) || 1;
     lock(hair, {
-      pts: [hs(a0, 0.975, 0.018), hs(lerp(a0, a1, 0.6), 0.86, 0.03), hs(a1, 0.7, 0.03), hs(lerp(a1, a2, 0.7), 0.57, 0.023), hs(a2, tip, 0.01)],
+      // 이마 위에서도 계속 옆으로 흘러가다가 끝에서 안쪽으로 말린다.
+      pts: [
+        hs(a0, 0.975, 0.018 + lift),
+        hs(lerp(a0, a2, 0.14), 0.885, 0.029 + lift),
+        hs(lerp(a0, a2, 0.4), 0.76, 0.031 + lift),
+        hs(lerp(a0, a2, 0.72), 0.625, 0.026 + lift),
+        hs(lerp(a0, a2, 0.98), tip + 0.07, 0.017 + lift),
+        hs(a2 - dir * 2, tip, 0.008 + lift),
+      ],
       w,
-      th: 0.014,
-      tipFrom: 0.45,
-      tipPow: 0.85,
+      th: thin ? 0.006 : 0.013,
+      tipFrom: thin ? 0.3 : 0.38,
+      tipPow: 1.1,
       skin: bang(name),
-      nv: 18,
-      line: 0.85,
+      nv: 22,
+      nu: thin ? 6 : 8,
+      ao: thin ? 0.9 : 0.55,
+      line: thin ? 0.8 : 1.15,
     });
-  }
+  };
+  sweeps.forEach((row, i) => strand(row, (i % 3) * 0.0035, false));
+  for (const row of fine) strand(row, 0.011, true);
   // 볼 옆으로 내려오는 긴 앞머리. 옆에서 얼굴이 보이도록 귀 앞쪽에 붙인다.
   for (const s of [1, -1]) {
     const S = s > 0 ? 'L' : 'R';
@@ -240,6 +266,42 @@ export function buildHair(parts) {
     });
   }
 
+  /* ----- 어깨와 소매 위로 넓게 퍼지는 옆머리 ----- */
+  for (const s of [1, -1]) {
+    const m = (p) => [p[0] * s, p[1], p[2]];
+    const outer = backSkin(s > 0 ? 100 : 260);
+    lock(hair, {
+      pts: [hs(72 * s, 0.93, 0.02), hs(88 * s, 0.7, 0.036), hs(96 * s, 0.46, 0.04), m([0.126, 1.3, -0.008]), m([0.162, 1.22, 0.02]), m([0.188, 1.14, 0.03]), m([0.208, 1.05, 0.022]), m([0.224, 0.97, 0.004]), m([0.216, 0.915, -0.01])],
+      w: 0.078,
+      th: 0.02,
+      tipFrom: 0.74,
+      tipPow: 0.7,
+      skin: outer,
+      wave: { amp: 0.02, freq: 2.0, phase: 1.1 + s, from: 0.4, curl: 0.8 },
+      nv: 40,
+    });
+    lock(hair, {
+      pts: [hs(84 * s, 0.92, 0.02), hs(98 * s, 0.68, 0.036), hs(104 * s, 0.44, 0.04), m([0.132, 1.3, -0.03]), m([0.172, 1.21, -0.012]), m([0.202, 1.12, -0.006]), m([0.228, 1.03, -0.012]), m([0.24, 0.95, -0.03])],
+      w: 0.072,
+      th: 0.02,
+      tipFrom: 0.74,
+      tipPow: 0.7,
+      skin: outer,
+      wave: { amp: 0.022, freq: 2.2, phase: 3.0 - s, from: 0.4, curl: 0.9 },
+      nv: 40,
+    });
+    lock(hair, {
+      pts: [hs(78 * s, 0.93, 0.024), hs(93 * s, 0.7, 0.042), hs(100 * s, 0.46, 0.046), m([0.136, 1.29, -0.016]), m([0.176, 1.2, 0.006]), m([0.2, 1.11, 0.016]), m([0.214, 1.02, 0.012])],
+      w: 0.03,
+      th: 0.013,
+      tipFrom: 0.55,
+      skin: outer,
+      wave: { amp: 0.016, freq: 2.4, phase: 5.0 + s, from: 0.35, curl: 0.8 },
+      nv: 30,
+      line: 0.85,
+    });
+  }
+
   /* ----- 뒷머리 ----- */
   // 등 뒤를 채우는 안쪽 덩어리
   sweep(hair, {
@@ -275,7 +337,7 @@ export function buildHair(parts) {
     const ca = lerp(102, 258, f); // 내려온 뒤의 각
     const sideness = Math.abs(Math.sin(ca * DEG));
     const ext = 1.02 + 0.05 * sideness;
-    const end = 3.55 + 0.55 * rand() - 0.25 * sideness;
+    const end = 3.95 + 0.6 * rand() - 0.2 * sideness;
     lock(hair, {
       pts: [hs(a, 0.975, 0.018), hs(a, 0.84, 0.028), hs(a, 0.62, 0.034), hs(a, 0.42, 0.036), down(ca, 0.2, ext), down(ca, 1, ext), down(ca, 2, ext), down(ca, 3, ext), down(ca, end, ext * 1.02)],
       w: 0.1 - 0.015 * rand(),
@@ -296,7 +358,7 @@ export function buildHair(parts) {
     const ca = lerp(100, 260, f);
     const sideness = Math.abs(Math.sin(ca * DEG));
     const ext = 1.12 + 0.05 * sideness;
-    const end = 3.1 + 0.9 * rand();
+    const end = 3.4 + 1.0 * rand();
     lock(hair, {
       pts: [hs(a, 0.97, 0.02), hs(a, 0.8, 0.032), hs(a, 0.55, 0.04), hs(a, 0.38, 0.044), down(ca, 0.25, ext), down(ca, 1, ext), down(ca, 2, ext), down(ca, end - 0.5, ext), down(ca, end, ext * 1.03)],
       w: 0.05,

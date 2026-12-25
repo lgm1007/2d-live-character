@@ -194,10 +194,11 @@ export class Animator {
     put('head', 0.5 * breath2 + 0.7 * wobble(t * 0.4, 9) * calm, 0.9 * wobble(t * 0.33, 12) * calm, 1.1 * sw2);
     put('shoulderL', 0, 0, 1.1 * breath);
     put('shoulderR', 0, 0, -1.1 * breath);
-    put('upperArmL', 0.8 * sw2, 0, -0.9 * breath + 0.7 * sw);
-    put('upperArmR', 0.8 * sw, 0, 0.9 * breath + 0.7 * sw2);
-    put('lowerArmL', -3 - 1.2 * sw, 0, 2);
-    put('lowerArmR', -3 - 1.2 * sw2, 0, -2);
+    // 팔은 치마에 닿지 않게 조금 벌린다.
+    put('upperArmL', 0.8 * sw2, 0, 4 - 0.9 * breath + 0.7 * sw);
+    put('upperArmR', 0.8 * sw, 0, -4 + 0.9 * breath + 0.7 * sw2);
+    put('lowerArmL', -3 - 1.2 * sw, 0, 4);
+    put('lowerArmR', -3 - 1.2 * sw2, 0, -4);
     // 시선 따라가기: 눈, 머리, 상체 순으로 늦게 따라간다.
     const headYaw = clamp(hx * 17 + back, -40, 40);
     put('head', -hy * 8.5, headYaw * 0.64, -hx * 3.2);
@@ -284,8 +285,8 @@ export class Animator {
       }
     }
     // 눈동자는 머리가 따라온 만큼 덜 움직인다.
-    this.face.gaze[0] = clamp(this.eye[0] * 0.3 - hx * 0.12, -0.24, 0.24);
-    this.face.gaze[1] = clamp(this.eye[1] * 0.19 - hy * 0.07, -0.15, 0.15);
+    this.face.gaze[0] = clamp(this.eye[0] * 0.26 - hx * 0.1, -0.2, 0.2);
+    this.face.gaze[1] = clamp(this.eye[1] * 0.17 - hy * 0.06, -0.12, 0.13);
     this.face.update(dt);
   }
 

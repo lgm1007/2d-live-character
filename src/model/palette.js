@@ -27,9 +27,9 @@ function material(o) {
 const GOLD = hex('#eccb98');
 
 export const MATERIALS = {
-  skin: material({ base: hex('#fff1eb'), shade: hex('#f7cdca'), outline: hex('#a8656f'), ramp: [-0.06, 0.1, 24, 0], look: [1, 0.7, 2.8, 0] }),
-  face: material({ type: 1, base: hex('#fff1eb'), shade: hex('#f7cdca'), outline: hex('#a8656f'), ramp: [-0.3, 0.14, 24, 0], look: [0.6, 0.6, 3, 0], line: 0.8 }),
-  hair: material({ type: 2, base: hex('#775660'), shade: hex('#553e49'), spec: hex('#b9949a'), outline: hex('#3a2832'), ramp: [0.0, 0.2, 0, 0.62], look: [0, 0.8, 2.4, 0.1], rim: hex('#4a3a36'), line: 0.82 }),
+  skin: material({ base: hex('#feedeb'), shade: hex('#f5cbcf'), outline: hex('#a8656f'), ramp: [-0.06, 0.1, 24, 0], look: [1, 0.7, 2.8, 0] }),
+  face: material({ type: 1, base: hex('#feedeb'), shade: hex('#f8d5d8'), outline: hex('#a8656f'), ramp: [-0.3, 0.14, 24, 0], look: [0.6, 0.6, 3, 0], line: 0.8 }),
+  hair: material({ type: 2, base: hex('#8a6974'), shade: hex('#6b505c'), spec: hex('#c2a4ad'), outline: hex('#4a343e'), ramp: [0.0, 0.24, 0, 0.85], look: [0, 0.7, 2.4, 0.1], rim: hex('#3a2c2c'), line: 0.6 }),
   white: material({ base: hex('#fffaf8'), shade: hex('#e2d5e9'), outline: hex('#9884a4'), ramp: [0.0, 0.17, 24, 0], rim: hex('#141014') }),
   flower: material({ base: hex('#fffdfb'), shade: hex('#ecdcea'), outline: hex('#b497ad'), ramp: [-0.1, 0.2, 24, 0], rim: hex('#0c0a0c'), line: 0.8 }),
   navy: material({ base: hex('#5c5075'), shade: hex('#3d3453'), outline: hex('#231b31'), ramp: [0.02, 0.15, 24, 0], rim: hex('#50456a') }),
@@ -37,7 +37,7 @@ export const MATERIALS = {
   belt: material({ type: 7, base: hex('#4f4467'), shade: hex('#342b49'), outline: hex('#1f182c'), alt: hex('#a79dc6'), ramp: [0.02, 0.12, 24, 0], rim: hex('#50456a') }),
   bow: material({ type: 6, base: hex('#4a3e60'), shade: hex('#302744'), outline: hex('#1b1527'), alt: GOLD, ramp: [0.02, 0.13, 24, 0], rim: hex('#584c72') }),
   lavender: material({ base: hex('#c2c5e8'), shade: hex('#9b97c6'), outline: hex('#5c5484'), ramp: [0.0, 0.17, 24, 0], rim: hex('#1c1a22') }),
-  ribbon: material({ type: 4, base: hex('#a09bca'), shade: hex('#7a74a4'), alt: hex('#817bb2'), alt2: hex('#5f598a'), outline: hex('#37304f'), ramp: [0.0, 0.15, 24, 0], rim: hex('#2c2838') }),
+  ribbon: material({ type: 4, base: hex('#8f8bc0'), shade: hex('#6c679b'), alt: hex('#7d79b0'), alt2: hex('#5d588c'), outline: hex('#37304f'), ramp: [0.0, 0.15, 24, 0], rim: hex('#2c2838') }),
   gold: material({ type: 5, base: hex('#f3d5a2'), shade: hex('#c79d70'), outline: hex('#7b5a46'), ramp: [0.0, 0.12, 18, 0.75], rim: hex('#2a2218'), line: 0.7 }),
   gem: material({ type: 8, base: hex('#d5e4f8'), shade: hex('#a8b3e2'), alt: hex('#f4cdea'), outline: hex('#7b5a46'), ramp: [-0.1, 0.2, 40, 0.95], line: 0.5 }),
   shoe: material({ type: 5, base: hex('#53486c'), shade: hex('#322a45'), spec: hex('#efe6fa'), outline: hex('#1d1629'), ramp: [0.02, 0.12, 34, 0.85], rim: hex('#5a4e76') }),

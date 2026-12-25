@@ -19,20 +19,15 @@ function flower(parts, c, n, R, skin, rot = 0) {
     const ang = (k / 5) * TAU + rot;
     const dir = add(scale(X, Math.cos(ang)), scale(Y, Math.sin(ang)));
     const tan = add(scale(X, -Math.sin(ang)), scale(Y, Math.cos(ang)));
-    shell(parts.flower, 6, 7, (u, v) => {
-      const s = (u - 0.5) * 2;
-      const wide = Math.sin(Math.PI * (0.05 + 0.92 * v) ** 0.82) ** 0.75;
-      const hw = R * 0.37 * wide;
-      const r = R * (0.1 + 0.9 * v) - R * 0.07 * (1 - Math.abs(s)) * smoothstep(0.82, 1, v);
-      const cup = R * (0.2 * v * v - 0.16 * s * s * wide) + 0.0015;
-      return {
-        p: [c[0] + dir[0] * r + tan[0] * s * hw + n[0] * cup, c[1] + dir[1] * r + tan[1] * s * hw + n[1] * cup, c[2] + dir[2] * r + tan[2] * s * hw + n[2] * cup],
-        skin,
-        prm: [0.75, lerp(0.75, 1, smoothstep(0, 0.4, v)), 0, 0],
-      };
-    }, R * 0.07, { flip: true });
+    // 꽃잎: 납작하고 둥근 타원체. 바깥쪽이 살짝 들린다.
+    const lift = 0.2;
+    const along = normalize(add(dir, scale(n, lift)));
+    const up = normalize(add(n, scale(dir, -lift)));
+    ball(parts.flower, add(add(c, scale(dir, R * 0.56)), scale(n, R * 0.1)), [R * 0.37, R * 0.5, R * 0.085], {
+      nu: 14, nv: 8, skin, basis: [scale(tan, -1), along, up], prm: [0.75, 1, 0, 0],
+    });
   }
-  ball(parts.gold, add(c, scale(n, R * 0.14)), [R * 0.17, R * 0.17, R * 0.12], { nu: 10, nv: 6, skin, basis: [X, Y, n], prm: [0.7, 1, 0, 0] });
+  ball(parts.gold, add(c, scale(n, R * 0.16)), [R * 0.17, R * 0.17, R * 0.13], { nu: 10, nv: 6, skin, basis: [X, Y, n], prm: [0.7, 1, 0, 0] });
 }
 
 // 리본의 통통한 고리. k 매듭 자리, dir 뻗는 방향, out 두께 방향
@@ -250,11 +245,11 @@ function buildCollar(parts) {
 function buildBlouseFront(parts) {
   // 단추가 달린 앞섶
   shell(parts.white, 4, 14, (u, v) => {
-    const y = lerp(1.229, 1.082, v);
+    const y = lerp(1.229, 1.04, v);
     const x = (u - 0.5) * 0.019;
     return { p: torsoFront(x, y, 0.0035 - 0.002 * (u - 0.5) ** 2 * 4), skin: skinAt(y), prm: [0.6, 1, 0, 0] };
   }, 0.003);
-  for (const y of [1.178, 1.151, 1.124, 1.099]) {
+  for (const y of [1.172, 1.136, 1.1, 1.064]) {
     const p = torsoFront(0, y, 0.0058);
     const n = torsoFrontNormal(0, y);
     const X = [1, 0, 0];
@@ -278,8 +273,8 @@ function buildBlouseFront(parts) {
       prm: (u, v) => [0.75, 1, 0, 0],
       inner: (i) => { i.prm = [0.75, 0.6, 0, 0]; },
     });
-    along(0.0105, 1.218, 1.088, 0.019, 12, tmp.white, 0.0048);
-    along(0.0265, 1.15, 1.088, 0.014, 6, tmp.lavender, 0.004);
+    along(0.0105, 1.218, 1.046, 0.019, 15, tmp.white, 0.0048);
+    along(0.0265, 1.125, 1.046, 0.014, 7, tmp.lavender, 0.004);
     // 어깨에서 가슴으로 내려오는 넓은 주름
     const yoke = [[0.03, 1.2365], [0.047, 1.216], [0.055, 1.185], [0.047, 1.152], [0.03, 1.128]];
     frill(tmp.white, {
@@ -309,7 +304,7 @@ function buildBlouseFront(parts) {
 }
 
 const skinAt = (y) => {
-  const k = smoothstep(1.07, 1.14, y);
+  const k = smoothstep(1.04, 1.12, y);
   return [B.spine, 1 - k, B.chest, k];
 };
 
@@ -355,8 +350,8 @@ function buildBelt(parts) {
     const ang = 0.38;
     const n = normalize([Math.sin(ang) * 0.9, 0, Math.cos(ang)]);
     const skin = [B.spine, 1];
-    plate(tmp.belt, torsoPoint(ang, 1.056, 0.0052), n, 0.0062, 0.036, 0.004, skin, [0.6, 1, 0, 0]);
-    const c = torsoPoint(ang, 1.056, 0.0085);
+    plate(tmp.belt, torsoPoint(ang, 1.012, 0.0052), n, 0.0062, 0.036, 0.004, skin, [0.6, 1, 0, 0]);
+    const c = torsoPoint(ang, 1.012, 0.0085);
     plate(tmp.gold, c, n, 0.0092, 0.0128, 0.0045, skin, [0.7, 1, 0, 0]);
     plate(tmp.belt, add(c, scale(n, 0.0012)), n, 0.0056, 0.0088, 0.0045, skin, [0, 1, 0, 0]);
     plate(tmp.gold, add(c, scale(n, 0.002)), n, 0.0013, 0.0092, 0.0045, skin, [0, 1, 0, 0]);
@@ -365,12 +360,12 @@ function buildBelt(parts) {
 
 function buildBackBow(parts) {
   const HIPS = [B.hips, 0.6, B.spine, 0.4];
-  const K = [0, 1.052, -0.064];
+  const K = [0, 1.008, -0.064];
   bothSides(parts, (tmp) => {
     bowLoop(tmp.bow, [0.006, K[1], K[2]], normalize([1, 0.1, 0.12]), [0, 0, -1], 0.082, 0.064, 0.024, HIPS, -0.004);
     const tail = chainSkin('backTailL_', B.hips);
     const c = chainByName('backTailL_');
-    const pts = [[0.008, 1.048, K[2] - 0.004], add(c.points[0], [0.004, -0.02, -0.008]), add(c.points[1], [0.004, 0, -0.004]), add(c.points[2], [0.004, 0, -0.003])];
+    const pts = [[0.008, 1.004, K[2] - 0.004], add(c.points[0], [0.004, -0.02, -0.008]), add(c.points[1], [0.004, 0, -0.004]), add(c.points[2], [0.004, 0, -0.003])];
     ribbonTail(tmp.bow, pts, 0.03, 0.05, {
       normal: (p) => normalize([p[0] * 0.5, 0.55, -1]),
       skin: (cc) => tail(cc),

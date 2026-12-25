@@ -1,18 +1,17 @@
 // 머리와 목, 귀. 머리는 높이마다 단면을 정해 쌓은 곡면이고 눈과 입은 셰이더가 이 면 위에 그린다.
-import { TAU, clamp, cross, normalize, sub, table } from '../math.js';
+import { TAU, clamp, cross, normalize, smoothstep, sub, table } from '../math.js';
 import { ball, grid, sweep } from '../geom.js';
 import { B } from './rig.js';
 
 // 얼굴 그림의 자리. 셰이더와 함께 쓴다.
 export const FACE = {
-  zc: -0.012, // 얼굴 둘레를 재는 중심의 z
-  R: 0.09, // 얼굴 둘레의 반지름
-  eyeX: 0.0465,
-  eyeY: 1.3405,
-  eyeR: 0.0268, // 눈 너비의 절반
-  browDY: 0.044,
-  mouthY: 1.2945,
-  noseY: 1.3115,
+  eyeX: 0.0446, // 눈 가운데의 가로 자리
+  eyeY: 1.348,
+  eyeR: 0.026, // 눈 너비의 절반(안쪽 끝에서 눈꼬리까지)
+  eyeTall: 1.16, // 눈의 세로 배율
+  mouthY: 1.2984,
+  mouthR: 0.012, // 입 그림의 단위 길이
+  noseY: 1.3256,
 };
 
 export const CHIN_Y = 1.268;
@@ -22,8 +21,8 @@ const HEIGHT = CROWN_Y - CHIN_Y;
 // [높이(0 턱 끝 ~ 1 정수리), 옆 너비의 절반, 앞면의 z, 뒷면의 z, 단면의 모난 정도]
 const SLICES = [
   [0.0, 0.005, 0.0605, 0.052, 2.0],
-  [0.03, 0.03, 0.0672, 0.038, 2.0],
-  [0.08, 0.0495, 0.0722, 0.02, 2.02],
+  [0.03, 0.025, 0.0672, 0.038, 2.0],
+  [0.08, 0.0462, 0.0722, 0.02, 2.02],
   [0.15, 0.0642, 0.0764, -0.006, 2.08],
   [0.24, 0.0742, 0.0788, -0.042, 2.16],
   [0.33, 0.0788, 0.0794, -0.073, 2.22],
@@ -44,7 +43,9 @@ export function headPoint(a, h) {
   const d = (zf - zb) / 2;
   const s = Math.sin(a);
   const c = Math.cos(a);
-  const e = 2 / n;
+  // 눈이 놓이는 높이에서는 앞면을 평평하게 해서 정면에서 본 그림이 옆으로 갈수록 찌그러지지 않게 한다.
+  const flat = c > 0 ? 0.95 * smoothstep(0.08, 0.28, h) * (1 - smoothstep(0.5, 0.74, h)) : 0;
+  const e = 2 / (n + flat);
   const x = w * Math.sign(s) * Math.abs(s) ** e;
   let z = zc + d * Math.sign(c) * Math.abs(c) ** e;
   const y = CHIN_Y + HEIGHT * h;
@@ -73,13 +74,30 @@ export function headSurface(a, h, off) {
   return [p[0] + n[0] * off, p[1] + n[1] * off, p[2] + n[2] * off];
 }
 
+// 얼굴 그림의 가로 좌표. 얼굴 면을 따라 잰 거리와 정면에서 본 가로 자리를 반씩 섞는다.
+function faceU(a, h, p) {
+  const b = a > Math.PI ? a - TAU : a;
+  const steps = 20;
+  let arc = 0;
+  let prev = headPoint(0, h);
+  for (let i = 1; i <= steps; i += 1) {
+    const q = headPoint((b * i) / steps, h);
+    arc += Math.hypot(q[0] - prev[0], q[2] - prev[2]);
+    prev = q;
+  }
+  return lerpU(Math.sign(b) * arc, p[0]);
+}
+
+const lerpU = (arc, x) => arc * 0.5 + x * 0.5;
+
 export function buildHead(parts) {
   const skin = [B.head, 1];
   const face = parts.face;
   const g = grid(face, 72, 52, (u, v) => {
     const a = u * TAU;
     const h = 0.5 - 0.5 * Math.cos(Math.PI * v);
-    return { p: headPoint(a, h), skin, prm: [0.8, 1, 0, 0] };
+    const p = headPoint(a, h);
+    return { p, skin, prm: [0.8, 1, 0, 0], uv: [faceU(a, h, p), p[1]] };
   }, { closeU: true, capV0: true, capV1: true });
   // 얼굴의 명암이 지저분해지지 않게 법선을 둥근 쪽으로 눕힌다. 턱 아래는 그대로 둔다.
   const end = face.count;

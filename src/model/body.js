@@ -21,10 +21,10 @@ export function bothSides(parts, build) {
 
 // [높이, 옆 너비의 절반, 앞면의 z, 뒷면의 z, 단면의 모난 정도]
 const TORSO = [
-  [1.02, 0.066, 0.052, -0.046, 2.3],
-  [1.068, 0.0685, 0.054, -0.047, 2.3],
-  [1.09, 0.0725, 0.0605, -0.0485, 2.3],
-  [1.12, 0.08, 0.0705, -0.05, 2.3],
+  [0.975, 0.0665, 0.052, -0.046, 2.3],
+  [1.03, 0.0685, 0.054, -0.047, 2.3],
+  [1.065, 0.0725, 0.0605, -0.0485, 2.3],
+  [1.105, 0.08, 0.0705, -0.05, 2.3],
   [1.146, 0.0852, 0.0742, -0.0512, 2.35],
   [1.175, 0.0888, 0.0675, -0.052, 2.4],
   [1.2, 0.09, 0.0555, -0.0505, 2.4],
@@ -61,24 +61,24 @@ export function torsoFrontNormal(x, y) {
 }
 
 const torsoSkin = (p) => {
-  const k = smoothstep(1.07, 1.14, p[1]);
+  const k = smoothstep(1.04, 1.12, p[1]);
   const sh = smoothstep(0.05, 0.09, Math.abs(p[0])) * smoothstep(1.165, 1.205, p[1]) * 0.55;
   const side = p[0] > 0 ? B.shoulderL : B.shoulderR;
-  const hip = 1 - smoothstep(0.985, 1.045, p[1]);
+  const hip = 1 - smoothstep(0.945, 1.0, p[1]);
   return [B.hips, hip * 0.6, B.spine, (1 - k) * (1 - hip * 0.6), B.chest, k * (1 - sh), side, k * sh];
 };
 
 function buildTorso(parts) {
   // 블라우스
   grid(parts.white, 56, 30, (u, v) => {
-    const y = lerp(1.066, 1.254, v);
+    const y = lerp(1.02, 1.254, v);
     const p = torsoPoint(u * TAU, y);
     return { p, skin: torsoSkin(p) };
   }, { closeU: true, capV1: true });
 
   // 허리띠
   grid(parts.belt, 56, 6, (u, v) => {
-    const y = lerp(1.024, 1.088, v);
+    const y = lerp(0.98, 1.044, v);
     const bulge = 0.0045 + 0.0012 * Math.sin(v * Math.PI);
     const p = torsoPoint(u * TAU, y, bulge);
     return { p, skin: torsoSkin(p), uv: [u, v] };
@@ -89,11 +89,11 @@ function buildTorso(parts) {
     [0.79, 0.05, 0.034, -0.04, 2.2],
     [0.815, 0.082, 0.056, -0.062, 2.3],
     [0.86, 0.09, 0.064, -0.068, 2.3],
-    [0.93, 0.084, 0.063, -0.06, 2.3],
-    [1.03, 0.067, 0.053, -0.046, 2.3],
+    [0.92, 0.084, 0.063, -0.06, 2.3],
+    [0.99, 0.067, 0.053, -0.046, 2.3],
   ];
   grid(parts.white, 40, 12, (u, v) => {
-    const y = lerp(0.79, 1.03, v);
+    const y = lerp(0.79, 0.99, v);
     const [w, zf, zb, n] = table(PELVIS, y);
     const e = 2 / n;
     const a = u * TAU;
@@ -293,10 +293,10 @@ const LEG = [
   [0.8, 0.0535, 0.001, 0.0535, 0.059],
   [0.7, 0.052, 0.002, 0.051, 0.0555],
   [0.6, 0.0505, 0.003, 0.0445, 0.048],
-  [0.52, 0.05, 0.005, 0.0378, 0.041],
-  [0.475, 0.0495, 0.0065, 0.0345, 0.038],
-  [0.43, 0.0492, 0.003, 0.0336, 0.0375],
-  [0.37, 0.0488, -0.004, 0.034, 0.0388],
+  [0.5, 0.05, 0.005, 0.0378, 0.041],
+  [0.455, 0.0495, 0.0065, 0.0345, 0.038],
+  [0.41, 0.0492, 0.003, 0.0336, 0.0375],
+  [0.35, 0.0488, -0.004, 0.034, 0.0388],
   [0.3, 0.0484, -0.008, 0.0302, 0.034],
   [0.22, 0.048, -0.012, 0.024, 0.0265],
   [0.15, 0.0477, -0.015, 0.0197, 0.022],
@@ -305,7 +305,7 @@ const LEG = [
 ].reverse();
 
 const legSkin = (y) => {
-  const knee = 1 - smoothstep(0.435, 0.515, y);
+  const knee = 1 - smoothstep(0.415, 0.495, y);
   const ankle = 1 - smoothstep(0.08, 0.125, y);
   return [B.upperLegL, 1 - knee, B.lowerLegL, knee * (1 - ankle), B.footL, knee * ankle];
 };

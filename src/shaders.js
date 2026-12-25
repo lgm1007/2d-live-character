@@ -137,169 +137,9 @@ float shadowAt(vec3 wp, vec3 n, float radius) {
 `;
 
 const FACE_FN = `
-uniform vec4 uFaceA; // 얼굴 둘레의 중심 z, 반지름, 눈의 가로 자리, 눈의 높이
-uniform vec4 uFaceB; // 눈의 크기, 눈썹까지의 높이, 입의 높이, 코의 높이
-uniform vec4 uEyeP[2]; // 뜬 정도, 웃는 눈, 시선 가로, 시선 세로
-uniform vec4 uEyeQ[2]; // 눈꺼풀이 덮는 높이, 눈꺼풀의 기울기, 홍채 크기, 눈 크기
-uniform vec4 uBrow[2]; // 높이, 기울기, 휨, 비치는 정도
-uniform vec4 uMouth; // 너비, 벌린 정도, 입꼬리, 둥글기
-uniform vec4 uFaceFx; // 홍조, 볼 부풀림, 눈 반짝임, 쓰지 않음
-
-const vec3 LASH = vec3(0.250, 0.160, 0.200);
-const vec3 BROW = vec3(0.420, 0.290, 0.320);
-
-float seg(vec2 p, vec2 a, vec2 b, float ra, float rb) {
-  vec2 pa = p - a;
-  vec2 ba = b - a;
-  float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
-  return length(pa - ba * h) - mix(ra, rb, h);
-}
-
-// 눈꺼풀의 위아래 선
-vec2 lids(float x, vec4 P, vec4 Q) {
-  float span = clamp(1.0 - x * x, 0.0, 1.0);
-  float base = mix(-0.22, 0.05, x * 0.5 + 0.5);
-  float up = base + 1.04 * Q.w * pow(span, 0.5);
-  float lo = base - 0.68 * Q.w * pow(span, 0.78);
-  float cl = base + mix(-0.4 * pow(span, 0.8), 0.4 * pow(span, 0.7) - 0.2, P.y);
-  float yU = mix(cl, up, P.x);
-  float yL = mix(cl, lo, P.x);
-  yU = min(yU, max(Q.x + Q.y * x, yL));
-  return vec2(yU, yL);
-}
-
-// 눈 하나. e 는 눈 가운데가 원점이고 바깥쪽이 +x 인 좌표다. 속눈썹이 덮는 정도를 돌려준다.
-float paintEye(vec2 e, float side, vec4 P, vec4 Q, float aa, vec3 tint, inout vec3 col) {
-  vec2 ld = lids(e.x, P, Q);
-  float yU = ld.x;
-  float yL = ld.y;
-  float inX = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, abs(e.x));
-  float inside = smoothstep(yL - aa, yL + aa, e.y) * (1.0 - smoothstep(yU - aa, yU + aa, e.y)) * inX;
-
-  float lidSh = smoothstep(0.0, 0.5, yU - e.y);
-  vec3 eye = mix(vec3(0.800, 0.705, 0.800), vec3(1.0, 0.985, 0.990), lidSh);
-
-  // 홍채: 위가 어둡고 아래가 밝다.
-  vec2 c = vec2(0.02, -0.02) + P.zw;
-  vec2 r = vec2(0.72, 0.9) * Q.z;
-  vec2 q = (e - c) / r;
-  float d = length(q);
-  float t = q.y * 0.5 + 0.5;
-  vec3 iris = mix(vec3(0.975, 0.700, 0.840), vec3(0.660, 0.325, 0.580), smoothstep(0.08, 0.56, t));
-  iris = mix(iris, vec3(0.315, 0.170, 0.350), smoothstep(0.46, 0.98, t));
-  iris = mix(iris, vec3(1.0, 0.870, 0.935), (1.0 - smoothstep(0.02, 0.36, t)) * (1.0 - smoothstep(0.4, 0.95, d)) * 0.8);
-  float dp = length((q - vec2(0.0, 0.05)) / vec2(0.4, 0.5));
-  iris = mix(iris, iris * 1.2 + 0.05, (1.0 - smoothstep(0.0, 0.16, abs(dp - 1.5))) * 0.45);
-  iris = mix(iris, vec3(0.195, 0.090, 0.215), 1.0 - smoothstep(0.84, 1.04, dp));
-  iris = mix(iris, vec3(0.255, 0.130, 0.290), smoothstep(0.78, 1.0, d) * 0.9);
-  iris *= mix(0.64, 1.0, lidSh);
-  float aaI = aa / r.x;
-  eye = mix(eye, iris, 1.0 - smoothstep(1.0 - aaI, 1.0 + aaI, d));
-
-  // 하이라이트는 두 눈 모두 화면의 같은 쪽에 찍는다.
-  vec2 h1 = c + vec2(-0.26 * side, 0.36) * r;
-  float m1 = 1.0 - smoothstep(0.165 - aa, 0.165 + aa, length((e - h1) * vec2(1.0, 0.82)));
-  vec2 h2 = c + vec2(0.3 * side, -0.36) * r;
-  float m2 = 1.0 - smoothstep(0.085 - aa, 0.085 + aa, length(e - h2));
-  vec2 h3 = c + vec2(-0.46 * side, 0.0) * r;
-  float m3 = 1.0 - smoothstep(0.05 - aa, 0.05 + aa, length(e - h3));
-  float spark = max(m1, max(m2 * 0.92, m3 * 0.85)) * mix(0.9, 1.0, uFaceFx.z);
-  eye = mix(eye, vec3(1.0), spark);
-  col = mix(col, eye * tint, inside);
-
-  // 쌍꺼풀 선
-  float tU = mix(0.11, 0.22, smoothstep(-1.0, 0.9, e.x)) * mix(0.42, 1.0, smoothstep(-1.08, -0.45, e.x)) * (1.0 - smoothstep(0.9, 1.1, e.x));
-  float yc = yU + tU + 0.15;
-  float crease = (1.0 - smoothstep(0.024 - aa * 0.6, 0.024 + aa * 0.6, abs(e.y - yc))) * smoothstep(-0.85, -0.3, e.x) * (1.0 - smoothstep(0.5, 0.95, e.x));
-  col = mix(col, vec3(0.760, 0.500, 0.520) * tint, crease * 0.6);
-
-  // 위 속눈썹
-  float lashX = smoothstep(-1.02, -0.72, e.x) * (1.0 - smoothstep(1.0, 1.08, e.x));
-  float lash = smoothstep(yU - 0.035 - aa, yU - 0.035 + aa, e.y) * (1.0 - smoothstep(yU + tU - aa, yU + tU + aa, e.y)) * lashX;
-  float y9 = lids(0.9, P, Q).x;
-  float y6 = lids(0.6, P, Q).x;
-  float wing = seg(e, vec2(0.7, y9 + 0.12), vec2(1.3, y9 + 0.03 + 0.07 * P.x), 0.11, 0.008);
-  wing = min(wing, seg(e, vec2(0.46, y6 + 0.16), vec2(0.8, y6 + 0.36), 0.05, 0.0));
-  lash = max(lash, 1.0 - smoothstep(-aa, aa, wing));
-
-  // 아래 속눈썹
-  float low = (1.0 - smoothstep(0.03 - aa * 0.6, 0.03 + aa * 0.6, abs(e.y - yL + 0.03))) * smoothstep(-0.25, 0.4, e.x) * (1.0 - smoothstep(0.96, 1.04, e.x));
-  low *= smoothstep(0.1, 0.6, P.x) * 0.8;
-  col = mix(col, mix(LASH, vec3(0.5, 0.3, 0.33), 0.25) * tint, low);
-
-  vec3 lashCol = mix(LASH, vec3(0.43, 0.25, 0.29), smoothstep(0.6, 1.4, e.x) * 0.5);
-  col = mix(col, lashCol * tint, lash);
-  return lash;
-}
-
-float paintBrow(vec2 b, vec4 Bp, float aa) {
-  b.y -= Bp.x;
-  float yb = Bp.y * b.x + Bp.z * (1.0 - b.x * b.x) * 0.35;
-  float th = mix(0.092, 0.036, smoothstep(-0.7, 1.0, b.x));
-  return (1.0 - smoothstep(th - aa, th + aa, abs(b.y - yb))) * (1.0 - smoothstep(0.9, 1.02, abs(b.x)));
-}
-
-void paintMouth(vec2 m, vec4 M, float aa, vec3 tint, inout vec3 col) {
-  float xr = m.x / M.x;
-  float span = clamp(1.0 - xr * xr, 0.0, 1.0);
-  float open = M.y;
-  float yT = M.z * 0.3 * (xr * xr - 0.55) + M.w * open * 0.34 * sqrt(span);
-  float yB = yT - open * (1.5 + 0.3 * M.w) * pow(span, mix(0.62, 0.5, M.w));
-  float inX = 1.0 - smoothstep(0.94, 1.0, abs(xr));
-  float inside = smoothstep(yB - aa, yB + aa, m.y) * (1.0 - smoothstep(yT - aa, yT + aa, m.y)) * inX * smoothstep(0.02, 0.12, open);
-  float depth = (m.y - yB) / max(yT - yB, 0.001);
-  vec3 inner = mix(vec3(0.985, 0.640, 0.680), vec3(0.800, 0.380, 0.455), smoothstep(-0.07, 0.07, depth - 0.4 - 0.16 * span));
-  inner = mix(inner, vec3(0.690, 0.300, 0.390), smoothstep(0.6, 1.0, depth) * 0.6);
-  float teeth = smoothstep(0.86, 0.9, depth) * smoothstep(0.55, 0.85, open) * smoothstep(0.8, 1.0, M.x);
-  inner = mix(inner, vec3(1.0, 0.985, 0.980), teeth);
-  col = mix(col, inner * tint, inside);
-  float thT = 0.05 * (0.45 + 0.55 * span);
-  float lineT = (1.0 - smoothstep(thT - aa, thT + aa, abs(m.y - yT))) * inX;
-  float lineB = (1.0 - smoothstep(0.03 - aa, 0.03 + aa, abs(m.y - yB))) * inX * smoothstep(0.05, 0.3, open) * 0.75;
-  col = mix(col, vec3(0.640, 0.300, 0.370) * tint, max(lineT, lineB));
-}
-
-// 얼굴의 눈, 눈썹, 입, 코, 홍조를 그린다. xyz 는 색, w 는 머리카락 위로 비칠 선(눈썹과 속눈썹)의 양.
-vec4 paintFace(vec3 hp, vec3 col, vec3 tint, out vec3 lineCol) {
-  lineCol = LASH;
-  float front = smoothstep(0.0, 0.03, hp.z);
-  float s = uFaceA.y * atan(hp.x, hp.z - uFaceA.x);
-  float y = hp.y;
-  float aa = max(fwidth(s), fwidth(y)) / uFaceB.x * 0.9;
-  float line = 0.0;
-
-  // 홍조
-  float side = s < 0.0 ? -1.0 : 1.0;
-  vec2 bl = vec2(abs(s) - 0.05, y - (uFaceA.w - 0.031)) / vec2(0.024, 0.0125);
-  float blush = exp(-dot(bl, bl) * 1.2) * uFaceFx.x;
-  col = mix(col, vec3(0.975, 0.640, 0.700), blush * 0.55 * front);
-  float hatch = abs(fract((abs(s) * 0.55 - y) / 0.0058) - 0.5);
-  float hm = (1.0 - smoothstep(0.1, 0.1 + aa * 3.0, hatch)) * exp(-dot(bl, bl) * 3.0) * smoothstep(0.3, 1.0, uFaceFx.x);
-  col = mix(col, vec3(0.930, 0.520, 0.590), hm * 0.24 * front);
-
-  // 코
-  vec2 nz = vec2(s - 0.0015, y - (uFaceB.w - 0.006)) / vec2(0.0042, 0.0024);
-  col = mix(col, vec3(0.900, 0.640, 0.640), (1.0 - smoothstep(0.5, 1.1, length(nz))) * 0.7 * front);
-
-  // 입
-  vec2 m = vec2(s, y - uFaceB.z) / 0.0155;
-  paintMouth(m, uMouth, aa * uFaceB.x / 0.0155, tint, col);
-
-  // 눈과 눈썹
-  int k = side > 0.0 ? 1 : 0;
-  vec2 e = vec2((abs(s) - uFaceA.z), y - uFaceA.w) / uFaceB.x;
-  vec3 eyeCol = col;
-  float lash = paintEye(e, side, uEyeP[k], uEyeQ[k], aa, tint, eyeCol);
-  col = mix(col, eyeCol, front);
-  line = lash * front;
-
-  vec2 b = vec2(abs(s) - uFaceA.z - 0.001, y - uFaceA.w - uFaceB.y) / 0.0215;
-  float brow = paintBrow(b, uBrow[k], aa) * front;
-  col = mix(col, BROW * tint, brow * 0.92);
-  if (brow > line) lineCol = BROW;
-  line = max(line, brow);
-  return vec4(col, line);
-}
+uniform sampler2D uFaceTex; // 눈, 눈썹, 입, 홍조를 그린 그림
+uniform sampler2D uLineTex; // 머리카락 위로 비치는 눈썹과 속눈썹
+uniform vec4 uFaceRect; // 그림이 덮는 범위의 왼쪽 아래 자리와 크기의 역수
 `;
 
 export const MAIN_FS = `#version 300 es
@@ -432,28 +272,37 @@ void main() {
   vec3 lineCol = vec3(0.0);
 
   if (uMat == 1) {
+    // 얼굴: 머리 면 위에 그림을 입힌다. 그늘진 곳에서는 그림도 함께 어두워진다.
     vec3 tint = mix(shade / max(base, vec3(0.01)), vec3(1.0), lit);
-    tint = mix(vec3(1.0), tint, 0.8);
-    vec4 f = paintFace(vRest, col, tint, lineCol);
-    col = f.rgb;
-    line = f.a;
+    tint = mix(vec3(1.0), tint, 0.75);
+    vec2 fuv = (vUV - uFaceRect.xy) * uFaceRect.z;
+    float front = smoothstep(0.0, 0.02, vRest.z);
+    vec4 t = texture(uFaceTex, fuv) * front;
+    col = col * (1.0 - t.a) + t.rgb * tint;
+    vec4 l = texture(uLineTex, fuv) * front;
+    line = l.a;
+    lineCol = l.rgb / max(l.a, 0.001);
   } else if (uMat == 2) {
     // 머리카락: 머리 위쪽을 두르는 윤기 띠. 가닥마다 높이가 조금씩 어긋난다.
     float strand = sin(vUV.x * 150.0) * 0.5 + sin(vUV.x * 67.0 + 1.3) * 0.5;
+    float fine = sin(vUV.x * 330.0 + sin(vUV.y * 9.0) * 1.5);
+    float fine2 = sin(vUV.x * 610.0 + 2.0 + sin(vUV.y * 6.0) * 2.0);
     float el = hairD.y / max(length(hairD), 1e-4);
-    float facing = smoothstep(0.1, 0.55, dot(hairN, V)) * smoothstep(-0.25, 0.3, dot(hairN, L));
-    float c = uHairC.w + strand * 0.05;
-    float ring = (1.0 - smoothstep(0.03, 0.07, abs(el - c))) * onHead * facing * smoothstep(0.2, 0.7, lit) * smoothstep(0.3, 0.8, ao);
-    col = mix(col, uSpecCol, ring * gloss);
-    float under = (1.0 - smoothstep(0.0, 0.2, abs(el - c + 0.16))) * onHead * facing * lit;
-    col = mix(col, uSpecCol, under * 0.14);
+    float facing = smoothstep(0.05, 0.5, dot(hairN, V)) * smoothstep(-0.3, 0.3, dot(hairN, L));
+    // 머리 위쪽을 두르는 부드러운 윤기. 가닥마다 끊기고 높이가 어긋난다.
+    float c = uHairC.w + strand * 0.045;
+    float streak = 0.45 + 0.55 * smoothstep(-0.5, 0.6, fine + fine2 * 0.5);
+    float ring = (1.0 - smoothstep(0.02, 0.13, abs(el - c))) * onHead * facing * smoothstep(0.1, 0.7, lit) * smoothstep(0.3, 0.8, ao);
+    col = mix(col, uSpecCol, ring * streak * gloss);
     // 늘어진 머리의 은은한 결
     vec3 T = normalize(vT);
     float th = dot(normalize(T + N * 0.1), H);
-    float soft = pow(sqrt(max(0.0, 1.0 - th * th)), 12.0) * lit * (1.0 - onHead);
-    col = mix(col, uSpecCol, soft * 0.16);
-    float fine = sin(vUV.x * 520.0 + sin(vUV.y * 9.0) * 1.5);
-    col = mix(col, col * 0.9, smoothstep(0.55, 1.0, fine) * 0.45);
+    float soft = pow(sqrt(max(0.0, 1.0 - th * th)), 10.0) * lit * (1.0 - onHead);
+    col = mix(col, uSpecCol, soft * 0.3 * streak);
+    // 가는 가닥의 선: 어두운 선과 밝은 선
+    col = mix(col, col * 0.84, smoothstep(0.8, 0.98, fine) * 0.6);
+    col = mix(col, col * 0.9, smoothstep(0.86, 1.0, fine2) * 0.5);
+    col += vec3(0.05, 0.04, 0.045) * smoothstep(0.7, 1.0, -fine) * lit;
     col = mix(col, col * 0.93, smoothstep(0.7, 1.0, abs(strand)) * 0.5);
   } else if (uMat == 5 || uMat == 8) {
     float sp = pow(max(dot(N, H), 0.0), uRamp.z);
@@ -478,7 +327,7 @@ void main() {
 
   if (uMode == 1) {
     if (line < 0.02) discard;
-    oCol = vec4(lineCol * 0.62, line * uBrow[0].w);
+    oCol = vec4(lineCol * 0.8, line * 0.5);
     return;
   }
   oCol = vec4(col, 1.0);

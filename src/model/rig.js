@@ -37,7 +37,7 @@ export const WRIST = add(ELBOW, scale(ARM_DIR, FOREARM));
 export const PALM_N = [-Math.cos(19 * DEG), -Math.sin(19 * DEG), 0]; // 왼손 손바닥이 향하는 쪽(몸 쪽)
 
 export const HIP = [0.05, 0.845, 0];
-export const KNEE = [0.0495, 0.475, 0.004];
+export const KNEE = [0.0495, 0.455, 0.004];
 export const ANKLE = [0.0475, 0.098, -0.016];
 
 export const HEAD_PIVOT = [0, 1.275, -0.008];
@@ -49,7 +49,7 @@ const sided = (p, s) => (s > 0 ? p : mirror(p));
 
 /* ---------- 치마의 윤곽 ---------- */
 
-export const SKIRT = { top: 1.036, drop: 0.262, sectors: 12 };
+export const SKIRT = { top: 0.992, drop: 0.216, sectors: 12 };
 
 // v: 허리 0 → 밑단 1. 주름을 뺀 가운데 면의 반지름과 높이.
 export function skirtProfile(v) {
@@ -96,8 +96,8 @@ export function backPoint(angle, row) {
 
 bone('root', null, [0, 0, 0]);
 bone('hips', 'root', [0, 0.87, 0]);
-bone('spine', 'hips', [0, 0.99, -0.002]);
-bone('chest', 'spine', [0, 1.1, -0.004]);
+bone('spine', 'hips', [0, 0.955, -0.002]);
+bone('chest', 'spine', [0, 1.075, -0.004]);
 bone('neck', 'chest', [0, 1.228, -0.012]);
 bone('head', 'neck', HEAD_PIVOT);
 
@@ -183,7 +183,7 @@ export const COLLIDERS = [
   { bone: 'neck', a: [0, 1.25, -0.012], b: [0, 1.3, -0.012], r: 0.03, groups: ['hair'] },
   { bone: 'chest', a: [0.03, 1.15, 0.0], b: [-0.03, 1.15, 0.0], r: 0.078, groups: ['hair', 'cloth'] },
   { bone: 'chest', a: [0.06, 1.2, -0.006], b: [-0.06, 1.2, -0.006], r: 0.05, groups: ['hair'] },
-  { bone: 'spine', a: [0, 1.05, -0.002], b: [0, 0.99, -0.002], r: 0.07, groups: ['hair', 'cloth'] },
+  { bone: 'spine', a: [0, 1.02, -0.002], b: [0, 0.96, -0.002], r: 0.07, groups: ['hair', 'cloth'] },
   { bone: 'upperArmL', a: SHOULDER, b: ELBOW, r: 0.05, groups: ['hair'] },
   { bone: 'upperArmR', a: mirror(SHOULDER), b: mirror(ELBOW), r: 0.05, groups: ['hair'] },
   { bone: 'lowerArmL', a: ELBOW, b: WRIST, r: 0.04, groups: ['hair'] },
