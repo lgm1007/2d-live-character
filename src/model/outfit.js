@@ -22,7 +22,7 @@ function flower(parts, c, n, R, skin, rot = 0) {
     shell(parts.flower, 6, 7, (u, v) => {
       const s = (u - 0.5) * 2;
       const wide = Math.sin(Math.PI * (0.05 + 0.92 * v) ** 0.82) ** 0.75;
-      const hw = R * 0.44 * wide;
+      const hw = R * 0.37 * wide;
       const r = R * (0.1 + 0.9 * v) - R * 0.07 * (1 - Math.abs(s)) * smoothstep(0.82, 1, v);
       const cup = R * (0.2 * v * v - 0.16 * s * s * wide) + 0.0015;
       return {
@@ -317,7 +317,7 @@ function buildNeckBow(parts) {
   const bow = parts.bow;
   const K = [0, 1.2135, torsoFront(0, 1.2135)[2] + 0.012];
   bothSides(parts, (tmp) => {
-    bowLoop(tmp.bow, [0.004, K[1], K[2]], normalize([1, -0.06, -0.3]), normalize([0.2, 0, 1]), 0.057, 0.046, 0.018, CHEST, 0.004);
+    bowLoop(tmp.bow, [0.004, K[1], K[2]], normalize([1, -0.06, -0.3]), normalize([0.2, 0, 1]), 0.068, 0.054, 0.02, CHEST, 0.004);
     // 아래로 늘어진 끈
     const tail = chainSkin('neckTailL_', B.chest);
     const pts = [[0.004, 1.2095, K[2] + 0.002], torsoFront(0.014, 1.186, 0.011), torsoFront(0.024, 1.156, 0.0085), torsoFront(0.034, 1.124, 0.0085)];
@@ -409,7 +409,7 @@ function buildHairOrnament(parts) {
       nv: 14,
     });
   }
-  flower(parts, add(base, scale(face, 0.014)), face, 0.034, HEAD, 0.5);
+  flower(parts, add(base, scale(face, 0.016)), face, 0.039, HEAD, 0.5);
 }
 
 function buildEarrings(parts) {

@@ -74,10 +74,11 @@ function lock(mesh, o) {
     const T = normalize(sub(base(Math.min(1, t + e)), base(Math.max(0, t - e))));
     const N = orthogonal(outward(p), T);
     const Bv = cross(T, N);
-    const grow = smoothstep(wave.from ?? 0.18, 1, t) ** 0.8;
-    const ph = wave.phase + t * TAU * wave.freq * (1 + 0.4 * t * t);
+    const curl = (wave.curl ?? 0) * smoothstep(0.72, 1, t);
+    const grow = smoothstep(wave.from ?? 0.18, 1, t) ** 0.8 * (1 + curl);
+    const ph = wave.phase + t * TAU * wave.freq * (1 + 0.4 * t * t + 0.5 * curl);
     const side = Math.sin(ph) * wave.amp * grow;
-    const deep = Math.cos(ph) * (wave.depth ?? wave.amp * 0.35) * grow;
+    const deep = Math.cos(ph) * (wave.depth ?? wave.amp * 0.35) * grow * (1 + curl);
     return [p[0] + Bv[0] * side + N[0] * deep, p[1] + Bv[1] * side + N[1] * deep, p[2] + Bv[2] * side + N[2] * deep];
   };
   const tipFrom = o.tipFrom ?? 0.5;
@@ -155,15 +156,16 @@ export function buildHair(parts) {
   }
   // [사슬, 뿌리 각, 가운데 각, 끝 각, 끝 높이, 너비]
   const bangs = [
-    ['bangC_', 2, -6, -3, 0.468, 0.042],
-    ['bangC_', 7, 11, 8, 0.5, 0.024],
-    ['bangL_', 10, 20, 15, 0.462, 0.04],
-    ['bangR_', -9, -21, -16, 0.47, 0.04],
-    ['bangC_', -5, -12, -9.5, 0.51, 0.02],
-    ['bangL_', 20, 35, 31, 0.448, 0.038],
-    ['bangR_', -20, -36, -32, 0.455, 0.038],
-    ['bangL_', 16, 27, 23.5, 0.5, 0.02],
-    ['bangR_', -17, -29, -25.5, 0.505, 0.02],
+    ['bangC_', 2, -6, -2, 0.405, 0.04],
+    ['bangC_', 7, 11, 8, 0.455, 0.024],
+    ['bangL_', 10, 20, 15, 0.43, 0.04],
+    ['bangR_', -9, -21, -16, 0.44, 0.04],
+    ['bangC_', -5, -12, -9.5, 0.47, 0.02],
+    ['bangL_', 20, 35, 31, 0.415, 0.038],
+    ['bangR_', -20, -36, -32, 0.42, 0.038],
+    ['bangL_', 16, 27, 23.5, 0.465, 0.02],
+    ['bangR_', -17, -29, -25.5, 0.47, 0.02],
+    ['bangC_', 1, 3, 4.5, 0.44, 0.014],
   ];
   for (const [name, a0, a1, a2, tip, w] of bangs) {
     lock(hair, {
@@ -213,7 +215,7 @@ export function buildHair(parts) {
       tipFrom: 0.72,
       tipPow: 0.7,
       skin: side,
-      wave: { amp: 0.021, freq: 1.7, phase: 0.4 + s, from: 0.4 },
+      wave: { amp: 0.021, freq: 1.7, phase: 0.4 + s, from: 0.4, curl: 0.8 },
       nv: 36,
     });
     lock(hair, {
@@ -223,7 +225,7 @@ export function buildHair(parts) {
       tipFrom: 0.72,
       tipPow: 0.7,
       skin: side,
-      wave: { amp: 0.022, freq: 1.9, phase: 2.2 - s, from: 0.4 },
+      wave: { amp: 0.022, freq: 1.9, phase: 2.2 - s, from: 0.4, curl: 0.85 },
       nv: 36,
     });
     lock(hair, {
@@ -281,7 +283,7 @@ export function buildHair(parts) {
       tipFrom: 0.8,
       tipPow: 0.65,
       skin: backSkin(ca),
-      wave: { amp: 0.02 + 0.008 * rand(), freq: 1.8 + rand() * 0.6, phase: rand() * TAU, from: 0.4, depth: 0.009 },
+      wave: { amp: 0.02 + 0.008 * rand(), freq: 1.8 + rand() * 0.6, phase: rand() * TAU, from: 0.4, depth: 0.009, curl: 0.55 },
       nv: 44,
       nu: 10,
     });
@@ -302,9 +304,29 @@ export function buildHair(parts) {
       tipFrom: 0.66,
       tipPow: 0.75,
       skin: backSkin(ca),
-      wave: { amp: 0.022 + 0.008 * rand(), freq: 2.1 + rand() * 0.8, phase: rand() * TAU, from: 0.38, depth: 0.008 },
+      wave: { amp: 0.022 + 0.008 * rand(), freq: 2.1 + rand() * 0.8, phase: rand() * TAU, from: 0.38, depth: 0.008, curl: 0.8 },
       nv: 40,
       line: 0.9,
+    });
+  }
+
+  // 덩어리 밖으로 삐져나온 가는 가닥
+  for (let i = 0; i < 8; i += 1) {
+    const f = (i + 0.5) / 8;
+    const a = lerp(80, 280, f);
+    const ca = lerp(98, 262, f);
+    const ext = 1.15 + 0.05 * rand();
+    const end = 2.2 + 1.6 * rand();
+    lock(hair, {
+      pts: [hs(a, 0.9, 0.03), hs(a, 0.6, 0.042), hs(a, 0.38, 0.046), down(ca, 0.3, ext), down(ca, end * 0.5, ext), down(ca, end, ext * 1.04)],
+      w: 0.022,
+      th: 0.011,
+      tipFrom: 0.4,
+      skin: backSkin(ca),
+      wave: { amp: 0.013 + 0.006 * rand(), freq: 1.8 + rand() * 0.6, phase: rand() * TAU, from: 0.3, depth: 0.006, curl: 0.5 },
+      nv: 30,
+      nu: 6,
+      line: 0.7,
     });
   }
 
