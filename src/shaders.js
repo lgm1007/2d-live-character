@@ -261,8 +261,10 @@ void main() {
   vec3 col = mix(shade, base, lit);
   // 면의 굴곡이 드러나도록 넓은 명암을 살짝 얹는다.
   float wrap = ndl * 0.5 + 0.5;
-  col *= mix(0.925, 1.02, smoothstep(0.15, 1.0, wrap));
-  col *= mix(vec3(0.955, 0.94, 0.99), vec3(1.0), N.y * 0.5 + 0.5);
+  // 얼굴은 원화처럼 맑게 두려고 이 명암을 옅게만 얹는다.
+  float depth = uMat == 1 ? 0.35 : 1.0;
+  col *= mix(1.0, mix(0.925, 1.02, smoothstep(0.15, 1.0, wrap)), depth);
+  col *= mix(vec3(1.0), mix(vec3(0.955, 0.94, 0.99), vec3(1.0), N.y * 0.5 + 0.5), depth);
   col *= mix(0.84, 1.0, smoothstep(0.0, 0.9, ao));
   // 밝고 어두움이 갈리는 자리의 붉은 기
   col += vec3(0.11, 0.015, 0.03) * uLook.x * lit * (1.0 - lit) * 4.0;
@@ -289,7 +291,9 @@ void main() {
     float rnd = hash(lockId + 0.5);
     float el = hairD.y / max(length(hairD), 1e-4);
     float facing = smoothstep(0.05, 0.5, dot(hairN, V)) * smoothstep(-0.3, 0.3, dot(hairN, L));
-    // 윤기 띠: 묶음마다 높이와 길이가 달라 띠가 끊겨 보인다. 가장자리는 또렷하게 끊는다.
+    // 묶음마다 밝기를 조금씩 달리해 가닥이 겹친 느낌을 낸다.
+    col *= 0.93 + 0.13 * hash(lockId + 1.7);
+    // 윤기 띠: 묶음마다 높이와 길이가 달라 띠가 끊겨 보인다.
     float c = uHairC.w + (rnd - 0.5) * 0.09;
     float wide = 0.05 + 0.03 * hash(lockId + 7.3);
     float d = (el - c) / wide;

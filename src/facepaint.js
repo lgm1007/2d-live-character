@@ -28,7 +28,7 @@ function eyeShape(e) {
     const y = lerp(closed(x), at(LID, Math.min(x, 0.86)) * e.wide, e.open);
     return Math.max(Math.min(y, e.lidTop + e.lidSlope * x), low(x));
   };
-  const thick = (x) => (at(TOP, x) - at(LID, Math.min(x, 0.86))) * (0.66 + 0.46 * e.open);
+  const thick = (x) => (at(TOP, x) - at(LID, Math.min(x, 0.86))) * (0.76 + 0.5 * e.open);
   return { closed, low, lid, thick };
 }
 
@@ -66,12 +66,13 @@ function drawEye(ctx, lines, e, side) {
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     ctx.clip();
     g = ctx.createLinearGradient(0, cy + ry, 0, cy - ry);
-    g.addColorStop(0, '#5f4168');
-    g.addColorStop(0.3, '#84587f');
-    g.addColorStop(0.5, '#b683a6');
-    g.addColorStop(0.68, '#e3a9c6');
-    g.addColorStop(0.86, '#f5c4d9');
-    g.addColorStop(1, '#fcdce8');
+    // 원화의 홍채를 위에서 아래로 여섯 구간으로 나눠 잰 색
+    g.addColorStop(0, '#6b4763');
+    g.addColorStop(0.26, '#68425f');
+    g.addColorStop(0.46, '#80506d');
+    g.addColorStop(0.64, '#aa6e8c');
+    g.addColorStop(0.84, '#ca8aa8');
+    g.addColorStop(1, '#c084a0');
     ctx.fillStyle = g;
     ctx.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
     // 위쪽을 덮는 어두운 층
@@ -101,16 +102,16 @@ function drawEye(ctx, lines, e, side) {
     // 동공
     ctx.beginPath();
     ctx.ellipse(cx, cy + 0.05 * ry, rx * 0.2, ry * 0.31, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#93577f';
+    ctx.fillStyle = '#6e3a62';
     ctx.fill();
-    ctx.strokeStyle = '#5a2c50';
+    ctx.strokeStyle = '#44203c';
     ctx.lineWidth = 0.04 * e.iris;
     ctx.stroke();
     ctx.restore();
     // 홍채의 테두리
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx - 0.012, ry - 0.012, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = '#573057';
+    ctx.strokeStyle = '#3f1d35';
     ctx.lineWidth = 0.032;
     ctx.stroke();
     // 눈꺼풀이 홍채에 드리우는 그늘
@@ -174,11 +175,11 @@ function drawEye(ctx, lines, e, side) {
   // 윗속눈썹. 머리카락 위로 비치는 그림에도 같이 그린다.
   for (const c of [ctx, lines]) {
     const g = c.createLinearGradient(-1, 0, 1.05, 0);
-    g.addColorStop(0, '#a26a6c');
-    g.addColorStop(0.2, '#6a4350');
-    g.addColorStop(0.45, '#4b2f3b');
-    g.addColorStop(0.8, '#4b2f3b');
-    g.addColorStop(1, '#7a4a52');
+    g.addColorStop(0, '#8a5058');
+    g.addColorStop(0.2, '#4f2a36');
+    g.addColorStop(0.45, '#30121d');
+    g.addColorStop(0.8, '#30121d');
+    g.addColorStop(1, '#66384a');
     c.fillStyle = g;
     const wing = lid(0.86);
     // 띠는 눈꼬리에서 바깥 아래로 길게 빠지며 눈을 감싼다.
@@ -230,7 +231,7 @@ function drawBrow(c, v, alpha) {
     back.push([x, f(x) - th]);
   }
   trace(c, [...pts, ...back.reverse()]);
-  c.fillStyle = rgba(132, 96, 106, alpha);
+  c.fillStyle = rgba(110, 74, 84, alpha);
   c.fill();
 }
 
@@ -302,12 +303,12 @@ export function paintFace(ctx, lines, n, layout, v, gaze, blink) {
     // 홍조: 번진 분홍과 빗금
     ctx.setTransform(E * side, 0, 0, -E, ex, ey);
     let g = ctx.createRadialGradient(0.05, -1.05, 0, 0.05, -1.05, 1.15);
-    g.addColorStop(0, rgba(248, 166, 186, 0.6 * v.blush));
-    g.addColorStop(0.5, rgba(248, 166, 186, 0.3 * v.blush));
+    g.addColorStop(0, rgba(248, 160, 182, 0.72 * v.blush));
+    g.addColorStop(0.5, rgba(248, 160, 182, 0.36 * v.blush));
     g.addColorStop(1, rgba(248, 166, 186, 0));
     ctx.fillStyle = g;
     ctx.fillRect(-1.3, -2.4, 2.8, 2.6);
-    ctx.strokeStyle = rgba(236, 140, 162, 0.42 * v.blush);
+    ctx.strokeStyle = rgba(232, 132, 156, 0.55 * v.blush);
     ctx.lineWidth = 0.026;
     ctx.lineCap = 'round';
     for (let i = 0; i < 4; i += 1) {

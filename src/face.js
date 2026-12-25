@@ -8,7 +8,7 @@ import { paintFace } from './facepaint.js';
 const BASE = {
   openL: 1, openR: 1, smileL: 0, smileR: 0, lidTop: 1.6, lidSlope: 0, iris: 1, wide: 1,
   browY: 0, browAngle: -0.06, browCurve: 0.6,
-  mouthW: 0.92, mouthOpen: 0, mouthCurve: 0.8, mouthRound: 0,
+  mouthW: 0.8, mouthOpen: 0, mouthCurve: 0.8, mouthRound: 0,
   blush: 0.8, puff: 0, spark: 1, gazeY: 0,
 };
 
