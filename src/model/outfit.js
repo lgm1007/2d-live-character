@@ -1,7 +1,7 @@
 // 옷의 장식과 치마, 리본, 꽃. 몸통 위에 얹히는 것은 몸통 면에서 조금 띄워 만든다.
 import { DEG, TAU, add, cross, lerp, normalize, orthogonal, scale, smoothstep, spline, sub } from '../math.js';
 import { ball, frill, grid, shell, sweep } from '../geom.js';
-import { B, SKIRT, chainByName, skirtProfile } from './rig.js';
+import { B, SKIRT, chainByName, headFit, rigidFit, skirtProfile } from './rig.js';
 import { headNormal, headSurface } from './head.js';
 import { bothSides, torsoFront, torsoFrontNormal, torsoPoint } from './body.js';
 
@@ -388,10 +388,20 @@ function buildHairOrnament(parts) {
   // 줄무늬 리본: 꽃 뒤의 고리 둘
   const K = add(base, [0.006, 0.0, -0.012]);
   const out = normalize([hn[0] + 0.2, hn[1], hn[2] + 0.3]);
+  // 치수는 처음 크기로 적고, 넣을 때 머리 크기에 맞춰 옮긴다. 고리와 꽃은 모양이 찌그러지지 않게 통째로 옮긴다.
+  const rigid = rigidFit(base);
+  parts.ribbon.warp = rigid;
   bowLoop(parts.ribbon, K, normalize([0.5, 0.8, -0.34]), out, 0.064, 0.052, 0.017, HEAD, 0.004);
   bowLoop(parts.ribbon, K, normalize([0.84, -0.14, -0.52]), out, 0.062, 0.05, 0.017, HEAD, -0.004);
   ball(parts.ribbon, add(K, scale(out, 0.004)), [0.009, 0.01, 0.008], { nu: 10, nv: 6, skin: HEAD });
   // 늘어진 끈 두 가닥
+  parts.ribbon.warp = (p) => {
+    // 매듭 가까이는 통째로 옮긴 자리, 아래로는 사슬을 따라 옮긴 자리
+    const u = rigid(p);
+    const v = headFit(p);
+    const k = smoothstep(K[1] - 0.004, K[1] - 0.05, p[1]);
+    return [u[0] + (v[0] - u[0]) * k, u[1] + (v[1] - u[1]) * k, u[2] + (v[2] - u[2]) * k];
+  };
   for (const name of ['ribbonA_', 'ribbonB_']) {
     const c = chainByName(name);
     const skin = chainSkin(name, B.head);
@@ -404,15 +414,20 @@ function buildHairOrnament(parts) {
       nv: 14,
     });
   }
+  parts.ribbon.warp = null;
+  for (const m of [parts.flower, parts.gold]) m.warp = rigid;
   flower(parts, add(base, scale(face, 0.016)), face, 0.039, HEAD, 0.5);
+  for (const m of [parts.flower, parts.gold]) m.warp = null;
 }
 
 function buildEarrings(parts) {
   for (const s of [1, -1]) {
     const c = chainByName(s > 0 ? 'earringL_' : 'earringR_');
     const skin = [c.joints[0], 1];
+    for (const m of [parts.flower, parts.gold]) m.warp = headFit;
     ball(parts.gold, [0.084 * s, 1.3495, -0.0085], [0.0022, 0.0045, 0.0022], { nu: 8, nv: 5, skin, prm: [0.5, 1, 0, 0] });
     flower(parts, [0.0852 * s, 1.3375, -0.0075], normalize([0.78 * s, 0.05, 0.62]), 0.0115, skin, 0.3);
+    for (const m of [parts.flower, parts.gold]) m.warp = null;
   }
 }
 

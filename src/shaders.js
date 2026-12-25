@@ -24,9 +24,9 @@ mat4 skinMatrix() {
 vec3 restPos() {
   vec3 p = aPos;
   if (uMorph.x > 0.001) {
-    vec2 d = vec2(abs(p.x) - 0.052, p.y - 1.312);
-    float w = exp(-dot(d, d) / 0.00042) * smoothstep(0.02, 0.05, p.z);
-    p += aNrm * w * uMorph.x * 0.0085;
+    vec2 d = vec2(abs(p.x) - 0.0446, p.y - 1.3058);
+    float w = exp(-dot(d, d) / 0.00031) * smoothstep(0.016, 0.041, p.z);
+    p += aNrm * w * uMorph.x * 0.0073;
   }
   return p;
 }
@@ -183,11 +183,11 @@ void main() {
   vec3 L = uLight;
   vec3 Ns = N;
   vec3 hairD = vW - uHairC.xyz;
-  float onHead = smoothstep(-0.13, -0.03, hairD.y);
+  float onHead = smoothstep(-0.112, -0.026, hairD.y);
   vec3 hairN = normalize(mix(vec3(hairD.x, 0.0, hairD.z + 0.03), hairD, onHead));
   if (uMat == 2) {
     // 물결마다 명암이 얼룩지지 않게 머리 덩어리의 둥근 면 쪽으로 법선을 눕힌다.
-    Ns = normalize(mix(N, hairN, 0.58));
+    Ns = normalize(mix(N, hairN, 0.66));
   }
   float ndl = dot(Ns, L);
   float ndv = max(dot(N, V), 0.0);
@@ -283,29 +283,35 @@ void main() {
     line = l.a;
     lineCol = l.rgb / max(l.a, 0.001);
   } else if (uMat == 2) {
-    // 머리카락: 머리 위쪽을 두르는 윤기 띠. 가닥마다 높이가 조금씩 어긋난다.
-    float strand = sin(vUV.x * 150.0) * 0.5 + sin(vUV.x * 67.0 + 1.3) * 0.5;
-    float fine = sin(vUV.x * 330.0 + sin(vUV.y * 9.0) * 1.5);
-    float fine2 = sin(vUV.x * 610.0 + 2.0 + sin(vUV.y * 6.0) * 2.0);
+    // 머리카락: 원화처럼 고른 바탕색에 띠 모양의 윤기와 드문드문한 가는 선만 얹는다.
+    float lockId = floor(vUV.x / 0.137);
+    float across = fract(vUV.x / 0.137) / 0.62; // 묶음의 둘레를 0~1 로
+    float rnd = hash(lockId + 0.5);
     float el = hairD.y / max(length(hairD), 1e-4);
     float facing = smoothstep(0.05, 0.5, dot(hairN, V)) * smoothstep(-0.3, 0.3, dot(hairN, L));
-    // 머리 위쪽을 두르는 부드러운 윤기. 가닥마다 끊기고 높이가 어긋난다.
-    float c = uHairC.w + strand * 0.045;
-    float streak = 0.45 + 0.55 * smoothstep(-0.5, 0.6, fine + fine2 * 0.5);
-    float ring = (1.0 - smoothstep(0.02, 0.13, abs(el - c))) * onHead * facing * smoothstep(0.1, 0.7, lit) * smoothstep(0.3, 0.8, ao);
-    col = mix(col, uSpecCol, ring * streak * gloss);
-    // 늘어진 머리의 은은한 결
+    // 윤기 띠: 묶음마다 높이와 길이가 달라 띠가 끊겨 보인다. 가장자리는 또렷하게 끊는다.
+    float c = uHairC.w + (rnd - 0.5) * 0.09;
+    float wide = 0.05 + 0.03 * hash(lockId + 7.3);
+    float d = (el - c) / wide;
+    float ring = exp(-d * d) * onHead * facing * smoothstep(0.1, 0.7, lit) * smoothstep(0.3, 0.8, ao);
+    float gap = smoothstep(0.02, 0.1, abs(fract(across * 2.0 + rnd) - 0.5));
+    col = mix(col, uSpecCol, ring * gloss * (0.55 + 0.45 * gap));
+    // 늘어진 머리의 은은한 윤기
     vec3 T = normalize(vT);
     float th = dot(normalize(T + N * 0.1), H);
     float soft = pow(sqrt(max(0.0, 1.0 - th * th)), 10.0) * lit * (1.0 - onHead);
-    col = mix(col, uSpecCol, soft * 0.3 * streak);
-    // 가는 가닥의 선: 어두운 선과 밝은 선
-    // 선은 군데군데 모여서 나타난다.
-    float clump = smoothstep(0.25, 0.7, sin(vUV.x * 47.0 + 1.7) * 0.5 + 0.5);
-    col = mix(col, col * 0.84, smoothstep(0.8, 0.98, fine) * 0.62 * mix(0.35, 1.0, clump));
-    col = mix(col, col * 0.9, smoothstep(0.86, 1.0, fine2) * 0.5 * clump);
-    col += vec3(0.05, 0.04, 0.045) * smoothstep(0.7, 1.0, -fine) * lit;
-    col = mix(col, col * 0.93, smoothstep(0.7, 1.0, abs(strand)) * 0.5);
+    col = mix(col, uSpecCol, soft * 0.22);
+    // 묶음 안의 가는 선: 묶음마다 한두 줄, 길이를 따라 나타났다 사라진다.
+    float aa = fwidth(across) * 1.2;
+    // 둘레의 0 과 1 이 겉면 한가운데다. 선은 겉면의 양옆에 한 줄씩 둔다.
+    float l1 = 1.0 - smoothstep(0.012, 0.012 + aa, abs(across - (0.04 + 0.15 * rnd)));
+    float l2 = 1.0 - smoothstep(0.009, 0.009 + aa, abs(across - (0.82 + 0.14 * hash(lockId + 3.1))));
+    float along = smoothstep(0.05, 0.25, vUV.y) * (1.0 - smoothstep(0.7, 0.95, vUV.y));
+    float fade1 = smoothstep(-0.2, 0.5, sin(vUV.y * 7.0 + rnd * 20.0));
+    float fade2 = smoothstep(0.0, 0.6, sin(vUV.y * 5.0 + rnd * 9.0 + 2.0));
+    col = mix(col, uShade * 0.86, max(l1 * fade1, l2 * fade2 * 0.8) * along * vPrm.x * 0.55);
+    // 얼굴 가까이 내려온 앞머리 끝에는 살빛이 옅게 비친다.
+    col = mix(col, vec3(0.80, 0.62, 0.66), vPrm.w * 0.3);
   } else if (uMat == 5 || uMat == 8) {
     float sp = pow(max(dot(N, H), 0.0), uRamp.z);
     float spec = smoothstep(0.35, 0.6, sp) * smoothstep(0.0, 0.4, lit + 0.2);

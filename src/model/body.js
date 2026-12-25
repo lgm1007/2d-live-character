@@ -1,7 +1,7 @@
 // 몸통(블라우스), 허리띠, 소매, 손, 다리, 양말, 구두. 좌우가 같은 것은 왼쪽만 만들어 뒤집어 붙인다.
 import { TAU, add, clamp, cross, lerp, normalize, scale, smoothstep, spline, sub, table } from '../math.js';
 import { Mesh, ball, frill, grid, merge, mirrorInto, sweep } from '../geom.js';
-import { ARM_DIR, B, FOREARM, MIRROR, PALM_N, SHOULDER, UPPER_ARM, WRIST, chainByName } from './rig.js';
+import { ARM_DIR, B, FOREARM, MIRROR, PALM_N, SHOULDER, UPPER_ARM, WRIST, chainByName, stance } from './rig.js';
 
 const sgnPow = (v, e) => Math.sign(v) * Math.abs(v) ** e;
 
@@ -295,9 +295,9 @@ const LEG = [
   [0.6, 0.0505, 0.003, 0.0445, 0.048],
   [0.5, 0.05, 0.005, 0.0378, 0.041],
   [0.455, 0.0495, 0.0065, 0.0345, 0.038],
-  [0.41, 0.0492, 0.003, 0.0336, 0.0375],
-  [0.35, 0.0488, -0.004, 0.034, 0.0388],
-  [0.3, 0.0484, -0.008, 0.0302, 0.034],
+  [0.41, 0.0492, 0.003, 0.0352, 0.039],
+  [0.35, 0.0488, -0.004, 0.0372, 0.0415],
+  [0.3, 0.0484, -0.008, 0.0328, 0.0362],
   [0.22, 0.048, -0.012, 0.024, 0.0265],
   [0.15, 0.0477, -0.015, 0.0197, 0.022],
   [0.1, 0.0475, -0.016, 0.0186, 0.0216],
@@ -461,7 +461,10 @@ export function buildBody(parts) {
   buildTorso(parts);
   bothSides(parts, (tmp) => {
     buildArm(tmp);
+    // 다리는 모아 선 치수로 만들고 넣을 때 벌린 자리로 옮긴다.
+    for (const m of Object.values(tmp)) m.warp = (p) => [p[0] + stance(p[1]), p[1], p[2]];
     buildLeg(tmp);
+    for (const m of Object.values(tmp)) m.warp = null;
   });
 }
 

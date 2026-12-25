@@ -1,7 +1,7 @@
 // 머리와 목, 귀. 머리는 높이마다 단면을 정해 쌓은 곡면이고 눈과 입은 셰이더가 이 면 위에 그린다.
 import { TAU, clamp, cross, normalize, smoothstep, sub, table } from '../math.js';
 import { ball, grid, sweep } from '../geom.js';
-import { B } from './rig.js';
+import { B, HEAD_FIT, headFit } from './rig.js';
 
 // 얼굴 그림의 자리. 셰이더와 함께 쓴다.
 export const FACE = {
@@ -97,6 +97,8 @@ const lerpU = (arc, x) => arc * 0.5 + x * 0.5;
 export function buildHead(parts) {
   const skin = [B.head, 1];
   const face = parts.face;
+  // 그림의 좌표(uv)는 처음 크기로 굽고, 자리만 원화의 비율로 옮긴다.
+  face.warp = headFit;
   const g = grid(face, 72, 52, (u, v) => {
     const a = u * TAU;
     const h = 0.5 - 0.5 * Math.cos(Math.PI * v);
@@ -104,11 +106,13 @@ export function buildHead(parts) {
     return { p, skin, prm: [0.8, 1, 0, 0], uv: [faceU(a, h, p), p[1]] };
   }, { closeU: true, capV0: true, capV1: true });
   // 얼굴의 명암이 지저분해지지 않게 법선을 둥근 쪽으로 눕힌다. 턱 아래는 그대로 둔다.
+  face.warp = null;
   const end = face.count;
+  const mid = headFit([0, 1.378, -0.012]);
   for (let i = g.v0; i < end; i += 1) {
     const p = face.point(i);
     const n = face.normal(i);
-    const round = normalize([p[0], (p[1] - 1.378) * 0.8, p[2] + 0.012]);
+    const round = normalize([p[0], (p[1] - mid[1]) * 0.8, p[2] - mid[2]]);
     const k = 0.62 * Math.min(1, Math.max(0, (n[1] + 0.75) / 0.5));
     const m = normalize([n[0] + (round[0] - n[0]) * k, n[1] + (round[1] - n[1]) * k, n[2] + (round[2] - n[2]) * k]);
     face.nrm[i * 3] = m[0];
@@ -146,6 +150,7 @@ export function buildHead(parts) {
       [0, 1, 0],
       [Math.sin(yaw), 0, Math.cos(yaw)],
     ];
-    ball(parts.skin, [0.0812 * s, 1.352, -0.014], [0.0052, 0.0175, 0.0115], { nu: 12, nv: 8, skin, basis, prm: [0.7, 0.92, 0, 0] });
+    const k = HEAD_FIT.scale;
+    ball(parts.skin, headFit([0.0812 * s, 1.352, -0.014]), [0.0052 * k, 0.0175 * k, 0.0115 * k], { nu: 12, nv: 8, skin, basis, prm: [0.7, 0.92, 0, 0] });
   }
 }

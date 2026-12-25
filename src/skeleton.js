@@ -51,8 +51,8 @@ export class Skeleton {
     });
     this.chains = CHAINS.map((c) => {
       const segs = c.joints.map((bone, j) => {
-        const d = sub(c.points[j + 1], c.points[j]);
-        return { bone, axis: normalize(d), len: length(d), cur: c.points[j + 1].slice(), prev: c.points[j + 1].slice() };
+        const d = sub(c.rest[j + 1], c.rest[j]);
+        return { bone, axis: normalize(d), len: length(d), cur: c.rest[j + 1].slice(), prev: c.rest[j + 1].slice() };
       });
       const colliders = COLLIDERS.filter((k) => k.groups.includes(c.group)).map((k) => COLLIDERS.indexOf(k));
       return { ...c, segs, colliders };

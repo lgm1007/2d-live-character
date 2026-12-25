@@ -33,6 +33,7 @@ export class Mesh {
     this.bi = [];
     this.bw = [];
     this.idx = [];
+    this.warp = null; // 정점을 넣을 때 자리를 옮기는 함수(머리 크기를 맞출 때 쓴다)
   }
 
   get count() {
@@ -42,7 +43,8 @@ export class Mesh {
   // v: { p, skin: [뼈, 무게, ...], uv, prm, tan }
   vert(v) {
     const i = this.count;
-    this.pos.push(v.p[0], v.p[1], v.p[2]);
+    const p = this.warp && !v.raw ? this.warp(v.p) : v.p;
+    this.pos.push(p[0], p[1], p[2]);
     this.nrm.push(0, 0, 0);
     const uv = v.uv || ZERO2;
     this.uv.push(uv[0], uv[1]);
@@ -133,7 +135,7 @@ export function grid(mesh, nu, nv, fn, opts = {}) {
       c[2] += p[2] / nu;
     }
     const src = verts[j * cols];
-    const ci = mesh.vert({ ...src, p: c, uv: [0.5, start ? 0 : 1] });
+    const ci = mesh.vert({ ...src, p: c, raw: true, uv: [0.5, start ? 0 : 1] });
     for (let i = 0; i < nu; i += 1) {
       if (start) tri(ci, at(i + 1, j), at(i, j));
       else tri(ci, at(i, j), at(i + 1, j));
