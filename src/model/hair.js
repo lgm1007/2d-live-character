@@ -195,7 +195,7 @@ export function buildHair(parts) {
     const h0 = hairline(a);
     const h = lerp(h0, 0.999, 1 - (1 - v) ** 1.5);
     // 옆과 뒤는 두껍게, 이마 쪽 가장자리는 얇게
-    const full = 0.024 + 0.022 * smoothstep(0.95, 0.6, h) * smoothstep(20, 70, d);
+    const full = 0.02 + 0.022 * smoothstep(0.95, 0.6, h) * smoothstep(20, 70, d);
     const off = lerp(0.005 + 0.014 * smoothstep(50, 100, d), full, smoothstep(0, 0.25, v));
     const p = headSurface(a, h, off);
     const q = headSurface(a, Math.max(0.01, h - 0.02), off);
@@ -260,7 +260,7 @@ export function buildHair(parts) {
     const aDeg = lerp(-BANG.a, BANG.a, u);
     const h = lerp(BANG.top, BANG.bottom, v);
     // 정수리에서는 두피 면 위에 얹히고, 이마 아래로는 살에 가깝게 붙는다. 옆은 두피 면이 두꺼워 더 띄운다.
-    const off = lerp(0.031, 0.011, smoothstep(0.8, 0.46, h)) + 0.026 * smoothstep(50, 95, Math.abs(aDeg)) * smoothstep(0.4, 0.7, h) * smoothstep(0.98, 0.64, h);
+    const off = lerp(0.027, 0.011, smoothstep(0.8, 0.46, h)) + 0.026 * smoothstep(50, 95, Math.abs(aDeg)) * smoothstep(0.4, 0.7, h) * smoothstep(0.98, 0.64, h);
     const p = hs(aDeg, h, off);
     const name = aDeg > 14 ? 'bangL_' : aDeg < -14 ? 'bangR_' : 'bangC_';
     // 앞쪽만 앞머리 사슬을 따라 흔들리고 옆과 뒤는 머리에 붙어 있다.
@@ -313,7 +313,7 @@ export function buildHair(parts) {
       skin: side,
       wave: { amp: 0.02, freq: 2.2, phase: 0.4 + s, from: 0.36, curl: 0.45 },
       nv: 36,
-      puff: 0.1,
+      puff: 0.04,
     });
     lock(hair, {
       card,
@@ -354,7 +354,7 @@ export function buildHair(parts) {
         wave: { amp, freq, phase, from: 0.3, curl: 0.45 },
         nv: 46,
         line: w > 0.04 ? 1 : 0.85,
-        puff: 0.15,
+        puff: 0.07,
       });
     }
   }
@@ -413,7 +413,7 @@ export function buildHair(parts) {
       wave: { amp: 0.024 + 0.01 * rand(), freq: 2.2 + rand() * 0.7, phase: rand() * TAU, from: 0.36, depth: 0.005, curl: 0.4 },
       nv: 52,
       nu: 10,
-      puff: 0.15,
+      puff: 0.07,
     });
   }
   // 그 위에 얹히는 가는 묶음
@@ -436,7 +436,7 @@ export function buildHair(parts) {
       wave: { amp: 0.026 + 0.01 * rand(), freq: 2.5 + rand() * 0.9, phase: rand() * TAU, from: 0.34, depth: 0.008, curl: 0.45 },
       nv: 48,
       line: 0.9,
-      puff: 0.15,
+      puff: 0.07,
     });
   }
 
@@ -455,7 +455,7 @@ export function buildHair(parts) {
       skin: backSkin(ca),
       wave: { amp: 0.016 + 0.008 * rand(), freq: 2.2 + rand() * 0.8, phase: rand() * TAU, from: 0.3, depth: 0.004, curl: 0.5 },
       nv: 36,
-      puff: 0.17,
+      puff: 0.09,
       nu: 6,
       line: 0.7,
     });
@@ -480,7 +480,7 @@ export function buildHair(parts) {
       nv: 30,
       nu: 5,
       line: 0.75,
-      puff: 0.15,
+      puff: 0.07,
     });
   }
 

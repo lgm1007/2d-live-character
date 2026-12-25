@@ -15,7 +15,7 @@ function bone(name, parent, pos, kind = 'fk') {
 
 // 머리 둘레의 치수는 처음 잡은 크기로 적혀 있다. 원화는 몸에 비해 얼굴이 작고 정수리가 높아서,
 // 도형을 만들 때 아래 함수로 한꺼번에 옮긴다. 눈썹 위쪽을 위로 늘이고 턱 끝을 중심으로 줄인다.
-export const HEAD_FIT = { scale: 0.85, base: [0, 1.2685, -0.01], lift: 0.05, liftFrom: 1.39, liftSpan: 0.125 };
+export const HEAD_FIT = { scale: 0.85, base: [0, 1.2685, -0.01], lift: 0.043, liftFrom: 1.39, liftSpan: 0.125 };
 
 function fitWith(p, k) {
   const f = HEAD_FIT;
