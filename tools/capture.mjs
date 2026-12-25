@@ -12,7 +12,8 @@ import { inflateSync } from 'node:zlib';
 
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const BASE = process.env.BASE ?? 'http://127.0.0.1:4356/index.html';
-const PORT = 9351;
+// 앞서 띄운 크롬이 아직 닫히는 중이어도 겹치지 않게 실행할 때마다 포트를 달리한다.
+const PORT = 9300 + Math.floor(Math.random() * 600);
 const root = new URL('..', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -39,12 +40,14 @@ async function launch(width, height, scale = 1, flags = []) {
   const waiting = new Map();
   const errors = [];
   let onRequest = null;
+  let loaded = false;
   ws.addEventListener('message', (e) => {
     const msg = JSON.parse(e.data);
     if (msg.id && waiting.has(msg.id)) {
       waiting.get(msg.id)(msg);
       waiting.delete(msg.id);
     }
+    if (msg.method === 'Page.loadEventFired') loaded = true;
     if (msg.method === 'Network.requestWillBeSent' && onRequest) onRequest(msg.params.request.url);
     if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description ?? msg.params.exceptionDetails.text);
     if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') errors.push(msg.params.args.map((a) => a.value ?? a.description).join(' '));
@@ -66,17 +69,20 @@ async function launch(width, height, scale = 1, flags = []) {
       onRequest = fn;
     },
     async open(query = '') {
+      loaded = false;
       await send('Page.navigate', { url: BASE + query });
-      // 페이지가 준비될 때까지 기다린다.
-      for (let i = 0; i < 40; i += 1) {
-        await sleep(250);
+      // 새 문서가 다 뜨고 준비될 때까지 기다린다.
+      for (let i = 0; i < 60; i += 1) {
+        await sleep(200);
+        if (!loaded) continue;
         try {
-          const r = await send('Runtime.evaluate', { expression: "document.readyState === 'complete' && typeof window.liveCharacter === 'object'", returnByValue: true });
-          if (r.result.value === true && i > 2) break;
+          const r = await send('Runtime.evaluate', { expression: "typeof window.liveCharacter === 'object'", returnByValue: true });
+          if (r.result.value === true) break;
         } catch {
           // 페이지가 바뀌는 중
         }
       }
+      await sleep(300);
     },
     async run(code) {
       const r = await send('Runtime.evaluate', { expression: `(async () => { ${code} })()`, awaitPromise: true, returnByValue: true });
