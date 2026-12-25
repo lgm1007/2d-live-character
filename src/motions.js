@@ -183,9 +183,11 @@ export const MOTIONS = [
       add(o, 'neck', [7 * k, 0, 0]);
       add(o, 'chest', [9 * k - 4 * sigh, 0, 0]);
       add(o, 'spine', [5 * k, 0, 0]);
-      both(o, 'shoulder', [0, 8 * k, -7 * k + 4 * sigh]);
-      both(o, 'upperArm', [-9 * k, 0, -9 * k, 0]);
-      both(o, 'lowerArm', [-8 * k, 0, 6 * k, 0]);
+      both(o, 'shoulder', [0, 6 * k, -6 * k + 4 * sigh]);
+      // 팔은 치마 바깥에 둔 채 힘없이 늘어뜨린다.
+      both(o, 'upperArm', [-3 * k, 0, 7 * k, 0]);
+      both(o, 'lowerArm', [-5 * k, 0, 3 * k, 0]);
+      both(o, 'hand', [0, 0, -10 * k, 0]);
       o.hips = [0, -0.012 * k, -0.006 * k];
       o.face = 'sad';
       o.faceMix = pulse(t, 0.1, 0.5, 2.8, 3.3);

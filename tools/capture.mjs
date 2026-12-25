@@ -70,8 +70,12 @@ async function launch(width, height, scale = 1, flags = []) {
       // 페이지가 준비될 때까지 기다린다.
       for (let i = 0; i < 40; i += 1) {
         await sleep(250);
-        const r = await send('Runtime.evaluate', { expression: "document.readyState === 'complete' && (typeof window.liveCharacter === 'object' || !!document.getElementById('nogl'))", returnByValue: true });
-        if (r.result.value === true && i > 2) break;
+        try {
+          const r = await send('Runtime.evaluate', { expression: "document.readyState === 'complete' && typeof window.liveCharacter === 'object'", returnByValue: true });
+          if (r.result.value === true && i > 2) break;
+        } catch {
+          // 페이지가 바뀌는 중
+        }
       }
     },
     async run(code) {
