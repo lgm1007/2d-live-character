@@ -36,6 +36,11 @@ const SKULL = { c: [MID[0] - EY[0] * 42, MID[1] - EY[1] * 42], a: 125, b: 165 };
 
 export const HEAD = { eyeL: EYE_L, eyeR: EYE_R, mid: MID, mouth: MOUTH, neck: NECK, tilt: TILT, ex: EX, ey: EY };
 
+// 오른쪽 가슴의 프릴 위에 얹힌 가는 머리카락 가닥(안으로 말린 두 가닥과 프릴 옆으로 내려오는 가닥)의 자리.
+// 옷 위에 얹힌 머리카락이라 몸과 함께 움직이게 한다. 따로 흔들리면 가닥이 프릴의 테두리와 어긋나 끊겨 보인다.
+// 가운데에서 rx, ry 안쪽은 완전히 몸을 따르고, 그 1.9배 거리까지 차츰 풀린다.
+const REST = { c: [350, 428], rx: 36, ry: 24 };
+
 // 움직임의 크기(화소, 도)
 const YAW = 15;
 const PITCH = 11;
@@ -71,6 +76,9 @@ export function prepare(kind, x, y, out, o) {
     head = 1 - 0.86 * smooth(-10, 170, below);
     sway = Math.max(0, (y - 165) / (ART.h - 165)) ** 1.45;
     k = 1.12;
+    const free = smooth(1, 1.9, Math.hypot((x - REST.c[0]) / REST.rx, (y - REST.c[1]) / REST.ry));
+    head *= free;
+    sway *= free;
   } else if (kind === 'orn') {
     sway = Math.max(0, (y - 150) / 140) ** 1.3 * 0.42;
     k = 1.12;
