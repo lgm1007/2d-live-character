@@ -552,6 +552,13 @@ window.liveCharacter = {
 
 /* ---------- 시작 ---------- */
 
+// 여기까지 왔으면 모듈을 모두 받은 것이므로, 다시 불러오기 표시를 지운다(index.html 참고).
+try {
+  sessionStorage.removeItem('live-character:retry');
+} catch {
+  // 저장소를 쓸 수 없는 틀에서는 그대로 둔다.
+}
+
 layout();
 setFace(FACES.some((f) => f.id === params.get('face')) ? params.get('face') : 'normal');
 setView(baseView.id, true);
