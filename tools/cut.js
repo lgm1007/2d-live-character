@@ -1014,7 +1014,17 @@ export function cut(image, lid) {
   // 눈에 남아 있으면 눈꺼풀이 내려올 때 속눈썹 윗선을 따라 밝은 점들이 머리카락 위로 옮겨 가서 구슬처럼 보인다.
   const eyeByHair = dilate(hairAll, 2);
   const dropEyeRim = (out) => {
-    for (let i = 0; i < N; i += 1) if (eyeOnly[i] && eyeByHair[i] && !core[i] && lumAt(i) > 150) out.data[i * 4 + 3] = 0;
+    // 속눈썹보다 위에 있는 밝은 화소도 같다(머리카락에 닿아 있지 않아도). 눈꺼풀이 내려올 때 속눈썹과 함께 늘어나서 속눈썹 위에 밝은 네모로 얹힌다.
+    for (let i = 0; i < N; i += 1) {
+      if (!eyeOnly[i] || lumAt(i) <= 150) continue;
+      // 쌍꺼풀 선(살색보다 조금 짙은 선)은 남긴다.
+      const skinBright = lumAt(i) > 212;
+      const x = i % W, y = Math.floor(i / W);
+      const c = x < HEAD.mid[0] ? HEAD.eyeL : HEAD.eyeR;
+      const v = (x + 0.5 - c[0]) * HEAD.ey[0] + (y + 0.5 - c[1]) * HEAD.ey[1];
+      // 쌍꺼풀 선과 속눈썹 사이의 살색도 여기에 든다(선에 둘러싸여 눈으로 읽힌 자리).
+      if ((eyeByHair[i] && !core[i]) || (v < -11 && skinBright)) out.data[i * 4 + 3] = 0;
+    }
     return out;
   };
   const layers = {
