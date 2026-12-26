@@ -122,6 +122,13 @@ export function makeRig(C) {
     }
     // 눈꺼풀. 화나거나 슬플 때는 윗눈꺼풀이 한쪽으로 기운다.
     const span = LID.bottom - LID.top - LID.lash;
+    // 반쯤 뜬 구간은 빨리 지나가게 한다. 속눈썹이 내려와 있는 동안에는 그 위의 쌍꺼풀 선과 앞머리 밑에 가려 있던 조각이 함께 내려와 보이는데,
+    // 표정이 바뀌며 눈이 천천히 뜨일 때는 그 모습이 여러 프레임 이어진다. 눈꺼풀이 기운 표정(슬픔, 화남)은 그 높이에 머물러야 하므로 그대로 둔다.
+    if (open > 0.42) {
+      const quick = 0.42 + 0.58 * Math.min(1, (open - 0.42) / 0.16);
+      const keep = Math.min(1, Math.abs(tilt) / 0.8);
+      open = quick + (open - quick) * keep;
+    }
     const down = Math.min(span, Math.max(0, span * (1 - open) + tilt * (u0 / 38) * 5));
     if (down > 0) {
       let moved = 0;

@@ -338,6 +338,11 @@ export function cut(image, lid) {
     }
     for (const i of holes) { face[i] = 1; hair[i] = 0; }
   }
+  // 턱선이 목선에 닿는 끝(FIX.jawJoin)은 얼굴에 넣는다. 비어 있으면 고개를 돌릴 때 턱선의 끝과 목선 사이가 벌어진다.
+  {
+    const join = polyMask(FIX.jawJoin ?? []);
+    for (let i = 0; i < N; i += 1) if (join[i] && A[i]) { face[i] = 1; hair[i] = 0; }
+  }
   const earrings = and(polyMask(POLY.earrings), A);
   face = and(and(face, not(earrings)), not(tipMask));
 
@@ -1068,6 +1073,12 @@ export function cut(image, lid) {
     bow: matteBow(layer(bow, new Uint8Array(N), 0)),
     orn: layer(orn, new Uint8Array(N), 0),
   };
+  // 몸 레이어에서 비울 자리(FIX.bodyClear). 머리카락 밑으로 이어 그린 몸이 옷의 윗선 위로 번져 나온 곳은,
+  // 머리카락이 비켜날 때 선 위에 옅은 자국으로 보이므로 지운다.
+  {
+    const clear = polyMask(FIX.bodyClear ?? []);
+    for (let i = 0; i < N; i += 1) if (clear[i]) layers.body.data[i * 4 + 3] = 0;
+  }
 
   // 5. 확인용: 부위 지도, 다시 겹친 그림, 원화와의 차이
   const mask = new ImageData(W, H);
