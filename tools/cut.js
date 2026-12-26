@@ -365,8 +365,9 @@ export function cut(image, lid) {
   // 얼굴에 두면 고개를 돌릴 때 그 점들이 얼굴을 따라 살 위로 나오고, 머리카락에는 구멍이 남는다.
   face = and(dilate(erode(face, 1), 1), face);
   face = components(upperOf(face, eyeOnly), 'biggest');
-  // 목의 왼쪽 윤곽선 위쪽과, 턱선 바로 밑의 목 살(얼굴의 자리가 턱선보다 조금 넓어서 얼굴로 읽힌 부분)
-  const neckLeftLine = upperOf(polyMask([[488.6, 211.6], [491, 211.6], [491, 222], [488.6, 222]]), polyMask([[489, 213], [500, 217.4], [489, 223]]));
+  const upper3 = (a, b, c) => upperOf(upperOf(a, b), c);
+  // 목의 왼쪽 윤곽선 위쪽과, 양쪽 턱선 바로 밑의 목 살(얼굴의 자리가 턱선보다 조금 넓어서 얼굴로 읽힌 부분)
+  const neckLeftLine = upper3(polyMask([[488.6, 211.6], [491, 211.6], [491, 222], [488.6, 222]]), polyMask([[489, 213], [500, 217.4], [489, 223]]), polyMask([[526.6, 204.6], [531, 204.6], [531, 214], [518.6, 214], [519.6, 211], [520.6, 210], [521.6, 209], [523.6, 208], [524.6, 207], [525.6, 206]]));
   // 턱 밑의 그늘진 머리카락과 맞닿은 턱선은 짙어서 머리카락으로 읽힌다. 그 머리카락은 몸 레이어로 옮기므로(POLY.back),
   // 턱선은 얼굴에 넣어야 고개를 움직일 때 얼굴과 함께 간다.
   {
@@ -375,7 +376,9 @@ export function cut(image, lid) {
     // 목의 왼쪽 윤곽선 위쪽은 얼굴의 자리 안에 들어와 있다. 얼굴에서 빼서 몸(목)에 둔다.
     for (let i = 0; i < N; i += 1) if (neckLeftLine[i]) face[i] = 0;
     const neckTopR = polyMask([[527.5, 205], [531.5, 205], [531.5, 212], [527.5, 212]]);
-    const zone = and(and(dilate(polyMask(POLY.back), 9), dilate(face, 2)), not(upperOf(neckTop, neckTopR)));
+    // 턱 아래쪽(목 위)에서도 같다. 얼굴의 자리 바로 밖에 남은 턱선의 짙은 화소가 몸에 있으면 턱이 움직일 때 점으로 남는다.
+    const chin = polyMask([[491, 212], [527, 203], [527, 216], [508, 223], [491, 218]]);
+    const zone = and(and(upperOf(dilate(polyMask(POLY.back), 9), chin), dilate(face, 2)), not(upperOf(neckTop, neckTopR)));
     for (let i = 0; i < N; i += 1) {
       if (!zone[i] || face[i] || !A[i] || orn[i]) continue;
       if (0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2] < 150) { face[i] = 1; hair[i] = 0; }
@@ -942,7 +945,6 @@ export function cut(image, lid) {
   const backWide = dilate(backMask, 8);
   const backToBody = (out) => {
     const tone = [92, 77, 91];
-    const line = [58, 30, 45];
     for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
       const i = y * W + x;
       // 옷의 가장자리에서 머리카락 레이어로 풀어 두었던 섞인 화소는 원래 색으로 되돌린다(그 위의 머리카락 레이어를 뺐으므로).
@@ -958,15 +960,31 @@ export function cut(image, lid) {
       for (let c = 0; c < 3; c += 1) out.data[i * 4 + c] = own ? data[i * 4 + c] : tone[c];
       out.data[i * 4 + 3] = 255;
     }
-    // 목의 윤곽선을 턱 밑으로 이어 그린다(턱이 들리면 보인다). 굵기와 색이 이어지도록 바로 아래 윤곽선의 화소를 그대로 올려 쓴다.
-    for (const [fx, y0, y1, sy] of [[489, 198, 212, 213], [490, 198, 212, 214], [491, 198, 212, 214], [527, 192, 209, 212], [528, 192, 209, 212], [529, 192, 209, 212]]) {
-      const src = (sy - CROP.y) * W + fx - CROP.x;
-      for (let fy = y0; fy < y1; fy += 1) {
+    // 턱에 가려진 목의 위쪽을 정해 둔다(턱이 들리거나 옆으로 비켜나면 보인다). 목의 윤곽선은 바로 아래의 화소를 그대로 올려 써서
+    // 굵기와 색이 이어지게 하고, 그 안쪽은 목의 살색, 바깥쪽은 그늘진 머리카락 색으로 채운다.
+    // 정해 두지 않으면 번진 살색이 윤곽선 바깥까지 나가 있어서, 턱 끝 옆에 분홍 조각으로 보인다.
+    for (const side of [{ x0: 470, x1: 495, y0: 186, y1: 212, line: [489, 491], src: 214, fill: 222, skin: 1 }, { x0: 515, x1: 550, y0: 176, y1: 209, line: [527, 529], src: 212, fill: 222, skin: -1 }]) {
+      for (let fy = side.y0; fy < side.y1; fy += 1) for (let fx = side.x0; fx < side.x1; fx += 1) {
         const i = (fy - CROP.y) * W + fx - CROP.x;
         if (!face[i] && !hairAll[i]) continue;
-        for (let c = 0; c < 3; c += 1) out.data[i * 4 + c] = data[src * 4 + c];
+        // 턱에 가려지지 않은(원화에서 보이는) 머리카락은 그대로 둔다.
+        if (hairAll[i] && !nearFace2[i]) continue;
+        const inLine = fx >= side.line[0] && fx <= side.line[1];
+        const inSkin = side.skin > 0 ? fx > side.line[1] : fx < side.line[0];
+        // 윤곽선은 바로 아래의 선을, 살색은 턱선에 걸리지 않게 더 아래의 목을 베낀다.
+        const src = ((inLine ? side.src : side.fill) - CROP.y) * W + fx - CROP.x;
+        for (let c = 0; c < 3; c += 1) out.data[i * 4 + c] = inLine || inSkin ? data[src * 4 + c] : tone[c];
         out.data[i * 4 + 3] = 255;
       }
+    }
+    // 턱선 바로 밑에서 얼굴에서 떼어 몸에 둔 목 살에는 턱선의 흐린 가장자리가 섞여 있다. 그대로 두면 턱이 비켜날 때 점선으로 남으므로
+    // 더 아래의 목 색으로 덮는다(목의 윤곽선 자리는 그대로 둔다).
+    for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+      const i = y * W + x;
+      const fx = x + CROP.x;
+      if (!neckLeftLine[i] || !body[i] || lumAt(i) > 212 || (fx >= 489 && fx <= 490) || (fx >= 527 && fx <= 529)) continue;
+      const src = (222 - CROP.y) * W + x;
+      for (let c = 0; c < 3; c += 1) out.data[i * 4 + c] = data[src * 4 + c];
     }
     return out;
   };
