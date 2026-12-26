@@ -144,7 +144,7 @@ function eye(px, py, c, open, arc, tilt, gx, gy, wide) {
     // 속눈썹의 윗선은 조금만 내려오고 아랫선이 다 내려온다(속눈썹이 두꺼워진다). 윗선까지 통째로 내려오면
     // 그 위에 있던 머리카락과의 사이가 벌어져서, 머리카락의 잘린 가장자리가 톱니처럼 드러난다.
     // 두꺼워지는 양에는 상한을 둔다. 눈을 거의 감았을 때까지 늘리면 속눈썹이 눈을 다 덮는 검은 덩어리가 된다.
-    if (v0 <= LID.top + LID.lash) moved = down - Math.min(down * 0.7, 5.5) * (1 - smooth(LID.top - 1, LID.top + LID.lash, v0));
+    if (v0 <= LID.top + LID.lash) moved = down - Math.min(down * 0.85, 7) * (1 - smooth(LID.top - 1, LID.top + LID.lash, v0));
     else if (v0 <= LID.bottom) moved = (down * (LID.bottom - v0)) / span;
     // 눈웃음: 감긴 선의 가운데가 위로 솟는다.
     const lift = arc * (down / span) * 7 * Math.max(0, 1 - (u0 / 36) ** 2);

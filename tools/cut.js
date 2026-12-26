@@ -762,7 +762,8 @@ export function cut(image, lid) {
       if (!sideZone[i] || !sideFill.data[i * 4 + 3]) continue;
       // 자리 안은 머리카락 색으로 꽉 채우고, 그 둘레만 흐리게 섞는다.
       const w = hairSide[i] ? 1 : Math.min(1, m[i] * 1.6);
-      for (let c = 0; c < 3; c += 1) out.data[i * 4 + c] = out.data[i * 4 + c] * (1 - w) + sideFill.data[i * 4 + c] * w;
+      // 번지게 한 색은 둘레의 머리카락보다 조금 밝게 나온다. 눈을 감았을 때 그 자리만 밝은 띠로 보이지 않게 조금 낮춘다.
+      for (let c = 0; c < 3; c += 1) out.data[i * 4 + c] = out.data[i * 4 + c] * (1 - w) + sideFill.data[i * 4 + c] * 0.88 * w;
     }
     return out;
   };
@@ -1009,6 +1010,13 @@ export function cut(image, lid) {
     }
     return out;
   };
+  // 속눈썹 위쪽에서 머리카락과 맞닿은 밝은 화소(선의 흐린 가장자리)는 눈 레이어에서 뺀다. 같은 자리의 얼굴 레이어는 살색으로 메워져 있다.
+  // 눈에 남아 있으면 눈꺼풀이 내려올 때 속눈썹 윗선을 따라 밝은 점들이 머리카락 위로 옮겨 가서 구슬처럼 보인다.
+  const eyeByHair = dilate(hairAll, 2);
+  const dropEyeRim = (out) => {
+    for (let i = 0; i < N; i += 1) if (eyeOnly[i] && eyeByHair[i] && !core[i] && lumAt(i) > 150) out.data[i * 4 + 3] = 0;
+    return out;
+  };
   const layers = {
     // 가려진 자리는 밝은 색(살, 옷)으로만 메운다. 윤곽선이나 리본의 짙은 색이 번지면 고개를 돌릴 때 턱 밑에 얼룩이 보인다.
     body: backToBody(fixNeckRim(shadeFrill(layer(upper(and(and(body, not(neckRim)), not(fringeFb)), frillLine), upper(and(hairAll, torsoWide), and(face, dilate(body, 18)), orn), 18, { extra: upper(neckRim, and(fringeFb, body)), seed: (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b > 150 })))),
@@ -1016,8 +1024,8 @@ export function cut(image, lid) {
     under: dropBack(dropFrillRim(clearNearNeck(layer(and(hairAll, not(fringeHair)), upper(face, fringeBySkin), 8))), false),
     // 앞머리 밑의 얼굴은 살색으로만 메운다(속눈썹이나 윤곽선의 어두운 색이 번지지 않게).
     face: dropBackFace(clearFaceByNeck(underBrow(paintHairSide(layer(and(skin, not(fringeFb)), upper(hairAll, orn), 12, { extra: upper(eyeOnly, and(fringeFb, skin)), seed: (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b > 196 && b - g < 16, smooth: 260 })), skin))),
-    eyeL: layer(eyeOnly.map((v, i) => (v && i % W < HEAD.mid[0] ? 1 : 0)), new Uint8Array(N), 0),
-    eyeR: layer(eyeOnly.map((v, i) => (v && i % W >= HEAD.mid[0] ? 1 : 0)), new Uint8Array(N), 0),
+    eyeL: dropEyeRim(layer(eyeOnly.map((v, i) => (v && i % W < HEAD.mid[0] ? 1 : 0)), new Uint8Array(N), 0)),
+    eyeR: dropEyeRim(layer(eyeOnly.map((v, i) => (v && i % W >= HEAD.mid[0] ? 1 : 0)), new Uint8Array(N), 0)),
     shutL: closedEye(HEAD.eyeL, 1),
     shutR: closedEye(HEAD.eyeR, -1),
     // 머리카락은 머리 장식과 리본 밑으로 조금 이어 그린다(흔들릴 때 단면이 보이지 않게).
