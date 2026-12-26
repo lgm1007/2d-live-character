@@ -1,6 +1,6 @@
 // 레이어를 격자로 그리는 WebGL 렌더러. 라이브러리 없이 쓴다.
 // 레이어마다 텍스처 한 장과 격자 하나를 두고, 프레임마다 격자의 점 자리만 새로 올린다.
-import { ART, LAYERS, STATIC, deform, opacity, prepare } from './rig.js';
+import { STATIC } from './rig.js';
 
 const VERT = `
 attribute vec2 aPos;
@@ -54,7 +54,7 @@ function loadImage(url, left = 2) {
 
 // 그림이 있는 칸만 골라 격자를 만든다. 레이어 그림은 전신 크기지만 대부분 비어 있으므로,
 // 그림이 있는 자리(box)만 잘라 텍스처로 올린다.
-function buildGrid(image, step) {
+function buildGrid(image, step, ART) {
   const c = document.createElement('canvas');
   c.width = ART.w;
   c.height = ART.h;
@@ -140,16 +140,38 @@ export class Renderer {
   }
 
   // 레이어 그림을 불러온다. base 는 그림이 있는 폴더.
-  async load(base) {
-    this.images = await Promise.all(LAYERS.map((l) => loadImage(`${base}${l.name}.png`)));
+  // rig 는 그 캐릭터의 변형 규칙(makeRig 의 결과)이다. 다른 캐릭터로 바꿀 때도 이 함수를 다시 부른다.
+  async load(base, rig) {
+    const { ART, LAYERS, prepare } = rig;
+    const images = await Promise.all(LAYERS.map((l) => loadImage(`${base}${l.name}.png`)));
+    this.dispose();
+    this.rig = rig;
+    this.images = images;
     this.grids = LAYERS.map((l, i) => {
-      const grid = buildGrid(this.images[i], l.step);
+      const grid = buildGrid(this.images[i], l.step, ART);
       const count = grid.rest.length / 2;
       const stat = new Float32Array(count * STATIC);
       for (let k = 0; k < count; k += 1) prepare(l.name, grid.rest[k * 2], grid.rest[k * 2 + 1], stat, k * STATIC);
       return { ...grid, stat, pos: new Float32Array(grid.rest), name: l.name };
     });
     if (this.ok) this.setup();
+  }
+
+  // 앞서 올린 텍스처와 버퍼를 지운다(캐릭터를 바꿀 때).
+  dispose() {
+    const gl = this.gl;
+    this.ready = false;
+    if (gl) {
+      for (const l of this.layers) {
+        gl.deleteTexture(l.tex);
+        gl.deleteBuffer(l.posBuf);
+        gl.deleteBuffer(l.uvBuf);
+        gl.deleteBuffer(l.idxBuf);
+      }
+      if (this.prog) gl.deleteProgram(this.prog);
+      this.prog = null;
+    }
+    this.layers = [];
   }
 
   setup() {
@@ -250,11 +272,11 @@ export class Renderer {
     for (let i = 0; i < this.layers.length; i += 1) {
       const grid = this.grids[i];
       const layer = this.layers[i];
-      const alpha = opacity(grid.name, params);
+      const alpha = this.rig.opacity(grid.name, params);
       if (alpha < 0.004 || this.hidden?.has(grid.name)) continue;
       gl.uniform1f(this.uAlpha, alpha);
       gl.uniform3f(this.uSharp, layer.texel[0], layer.texel[1], sharp);
-      deform(grid.name, grid.rest, grid.stat, grid.pos, params);
+      this.rig.deform(grid.name, grid.rest, grid.stat, grid.pos, params);
       gl.bindTexture(gl.TEXTURE_2D, layer.tex);
       gl.bindBuffer(gl.ARRAY_BUFFER, layer.posBuf);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, grid.pos);
@@ -268,7 +290,8 @@ export class Renderer {
 }
 
 // WebGL 을 쓸 수 없을 때: 움직이지 않는 원화를 2D 캔버스에 그린다.
-export async function drawStill(canvas, base, view, ratio) {
+export async function drawStill(canvas, base, view, ratio, rig) {
+  const { ART, LAYERS, opacity } = rig;
   const g = canvas.getContext('2d');
   if (!g) return false;
   // 감은 눈 그림은 빼고 그린다.

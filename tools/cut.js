@@ -1,46 +1,22 @@
-// 전신 원화(art/full-body.png)를 레이어로 나누는 계산. 브라우저(tools/cut.html)에서 돈다.
+// 전신 원화(art/<캐릭터>/full-body.png)를 레이어로 나누는 계산. 브라우저(tools/cut.html)에서 돈다.
 // 좌표는 모두 전신 원화의 화소 자리다.
 
-import { HEAD } from '../src/rig.js';
-
-// 레이어에 담는 범위(전신). 머리카락과 얼굴을 가르는 계산은 머리카락이 끝나는 곳까지만(CROP) 하고, 그 아래는 몸 레이어에 그대로 담는다.
-export const FULL = { x: 208, y: 0, w: 608, h: 1536 };
-export const CROP = { x: 208, y: 0, w: 608, h: 704 };
-// 옛 시트(art/art-sheet.png)의 "Eyelid / Brow" 칸에 있는 감은 눈 그림. anchor 는 그 그림에서 눈 가운데에 놓을 자리.
-export const LID = { x: 1162, y: 780, w: 86, h: 44, anchor: [1205, 803], scale: 0.64, thin: 0.8, shift: [3.6, 3] };
-
-// 흰 배경을 떼어 투명도를 만든다. 배경과 블라우스가 같은 흰색이라 색으로는 가를 수 없고, 그림의 윤곽선을 벽으로 삼아
-// 가장자리에서부터 흰 화소를 따라 들어간다. 머리카락 가닥에 둘러싸여 닿지 못한 흰 조각은 몸의 자리(SOLID) 밖이면 배경으로 본다.
-export const SOLID = [
-  // 블라우스와 소매, 손, 치마
-  [[470, 215], [550, 215], [585, 245], [610, 258], [640, 300], [660, 380], [668, 420], [700, 470], [735, 560], [748, 600], [775, 650], [770, 690], [740, 704], [280, 704], [232, 690], [228, 650], [262, 600], [275, 560], [310, 470], [350, 425], [352, 380], [365, 300], [395, 258], [425, 245]],
-  // 얼굴
-  [[455, 100], [560, 95], [585, 150], [580, 185], [545, 215], [520, 225], [490, 220], [455, 195], [440, 160]],
-  // 머리의 꽃, 귀걸이
-  [[545, 30], [590, 28], [600, 60], [590, 90], [560, 92], [540, 70]],
-  [[436, 184], [460, 184], [460, 210], [436, 210]],
-  [[548, 166], [572, 166], [572, 190], [548, 190]],
-];
+// 캐릭터마다 다른 값(tools/spec-*.js): 자르는 범위, 부위의 자리, 머리카락 색.
+// useSpec 으로 캐릭터를 고른 뒤 matteWhite 와 cut 을 부른다. head 는 그 캐릭터의 얼굴 기준(makeRig(...).HEAD)이다.
+export let FULL, CROP, LID, SOLID, POLY;
+let HEAD, hairColor, FIX, VOID, SOFT;
+export function useSpec(spec, head) {
+  ({ FULL, CROP, LID, SOLID, POLY, hairColor } = spec);
+  FIX = spec.fix ?? {};
+  VOID = spec.VOID ?? [];
+  SOFT = spec.SOFT ?? null;
+  HEAD = head;
+}
 
 export function matteWhite(image, origin) {
   const { width: W, height: H, data } = image;
   const N = W * H;
-  const near = new Uint8Array(N);
-  for (let i = 0; i < N; i += 1) near[i] = Math.min(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) >= 249 ? 1 : 0;
-  const bg = new Uint8Array(N);
-  const stack = [];
-  const push = (i) => { if (near[i] && !bg[i]) { bg[i] = 1; stack.push(i); } };
-  for (let x = 0; x < W; x += 1) { push(x); push((H - 1) * W + x); }
-  for (let y = 0; y < H; y += 1) { push(y * W); push(y * W + W - 1); }
-  while (stack.length) {
-    const i = stack.pop();
-    const x = i % W;
-    if (x > 0) push(i - 1);
-    if (x < W - 1) push(i + 1);
-    if (i >= W) push(i - W);
-    if (i < N - W) push(i + W);
-  }
-  // 닿지 못한 흰 조각
+  // 몸의 자리(SOLID)
   const solid = new Uint8Array(N);
   for (const poly of SOLID) {
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
@@ -50,6 +26,35 @@ export function matteWhite(image, origin) {
         if (inside(poly, x + origin.x + 0.5, y + origin.y + 0.5)) solid[y * W + x] = 1;
       }
     }
+  }
+  // 배경으로 볼 만큼 흰가. 머리카락 둘레(SOFT.maxY 위, SOLID 밖)에서는 조금 덜 흰 화소도 배경으로 본다.
+  // 가닥에 둘러싸인 좁은 틈은 완전히 희지 않아서, 그대로 두면 틈이 불투명한 흰 조각으로 남는다.
+  const softRows = SOFT ? Math.max(0, Math.min(H, SOFT.maxY - origin.y)) * W : 0;
+  const near = new Uint8Array(N);
+  for (let i = 0; i < N; i += 1) near[i] = Math.min(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) >= (i < softRows && !solid[i] ? SOFT.min : 249) ? 1 : 0;
+
+  const bg = new Uint8Array(N);
+  const stack = [];
+  const push = (i) => { if (near[i] && !bg[i]) { bg[i] = 1; stack.push(i); } };
+  for (let x = 0; x < W; x += 1) { push(x); push((H - 1) * W + x); }
+  for (let y = 0; y < H; y += 1) { push(y * W); push(y * W + W - 1); }
+  // 윤곽선에 둘러싸여 가장자리에서 닿지 못하지만 배경인 자리(VOID: 두 다리 사이 따위)에서도 따라 들어간다.
+  for (const poly of VOID) {
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const [x, y] of poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    for (let y = Math.max(0, Math.floor(y0 - origin.y)); y <= Math.min(H - 1, Math.ceil(y1 - origin.y)); y += 1) {
+      for (let x = Math.max(0, Math.floor(x0 - origin.x)); x <= Math.min(W - 1, Math.ceil(x1 - origin.x)); x += 1) {
+        if (inside(poly, x + origin.x + 0.5, y + origin.y + 0.5)) push(y * W + x);
+      }
+    }
+  }
+  while (stack.length) {
+    const i = stack.pop();
+    const x = i % W;
+    if (x > 0) push(i - 1);
+    if (x < W - 1) push(i + 1);
+    if (i >= W) push(i - W);
+    if (i < N - W) push(i + W);
   }
   const hole = new Uint8Array(N);
   const seen = new Uint8Array(N);
@@ -105,71 +110,6 @@ export function matteWhite(image, origin) {
   return { bg, hole, solid };
 }
 
-export const POLY = {
-  // 눈: 속눈썹은 머리카락과 색이 같아서 자리로 가른다.
-  eyeL: [[437, 150], [441, 145], [450, 142.5], [462, 142], [472, 144], [479, 148], [482, 154], [481, 165], [477, 172], [468, 176], [456, 176], [447, 172], [440, 165], [436, 157]],
-  eyeR: [[511, 140], [515, 133], [524, 128.5], [536, 127.5], [547, 130], [556, 133], [561, 137], [559, 143], [553, 149], [549, 156], [541, 161], [529, 162], [519, 158], [513, 150]],
-  // 속눈썹인데 머리카락과 이어져 있어서 머리카락으로 읽히는 자리. 색과 상관없이 눈으로 뗀다.
-  lash: [],
-  // 쌍꺼풀 선과 눈가의 잔선. 눈을 감으면 함께 사라져야 하므로 눈으로 뗀다(머리카락으로 읽힌 화소는 그대로 둔다).
-  crease: [],
-  // 앞머리 가닥의 짙은 끝. 가늘어서 머리카락으로 읽히지 않는데, 눈이나 얼굴에 넣으면 표정이 바뀔 때 가닥에서 떨어져 보인다.
-  tip: [],
-  // 눈썹: 이마 위와 앞머리 위에 걸쳐 그려진 선. line 은 선의 가운데, dir 은 그 자리 앞머리의 결 방향이다.
-  // 머리카락에 비친 부분까지 한 레이어로 떼어야 눈썹이 움직일 때 끊어지지 않는다.
-  brow: {
-    L: { line: [[435.5, 134], [439, 132], [442.5, 130], [446, 128], [450, 125.8], [455, 124.2], [461, 122.6]], dir: [0, 1] },
-    R: { line: [[515, 109.8], [522, 110.1], [530, 110.6], [537, 111.2], [543, 112.4]], dir: [0.45, 0.9] },
-  },
-  // 속눈썹의 끝이 머리카락 위에 덮여 그려진 자리. 눈을 감으면 이 자리에는 머리카락이 보여야 한다.
-  hairSide: [
-    [[550, 127], [564, 127], [564, 147], [558, 147], [554, 140]],
-    [[435, 149], [441, 149], [441, 168], [435, 168]],
-  ],
-  // 가슴의 리본과 브로치가 있는 자리. 리본은 머리카락보다 앞에 있어서 따로 떼어 머리카락 위에 그린다.
-  bowArea: [[450, 250], [575, 250], [575, 345], [450, 345]],
-  brooch: [[501, 262], [506, 257], [517, 257], [522, 262], [523, 272], [519, 280], [512, 286], [505, 280], [500, 272]],
-  // 목(양옆의 윤곽선까지). 목의 윤곽선은 짙어서 머리카락으로 읽히는데, 목에 붙어 있어야 한다.
-  // 머리카락에 두면 고개를 움직일 때 그 선이 머리카락을 따라 목 위로 올라와 살색이 지워진 것처럼 보인다.
-  // (옛 설명) 목의 가장자리는 분홍빛이라 머리카락으로 읽히는데, 목에 붙어 있어야 한다.
-  neck: [
-    [[488.6, 211.6], [527.5, 211.6], [527.5, 209], [529.9, 209], [529.9, 221], [488.6, 221]],
-    // 깃 끝의 윤곽선
-    [[489, 221], [497, 221], [497, 238], [489, 238]],
-    [[526, 221], [534.5, 221], [534.5, 236], [526, 236]],
-  ],
-  // 턱 밑에서 목 양옆에 있는 그늘진 머리카락의 자리(위로는 턱선 안쪽까지 넉넉하게). 목 뒤에 붙어 있는 머리카락이라
-  // 몸 레이어에 두어 목과 한 장으로 움직이게 한다. 얼굴은 몸보다 위에 그려지므로 고개를 움직이면 턱이 그 위를 미끄러진다.
-  // 머리카락 레이어에 두면 고개를 따라 움직여서 목에서 벌어지거나, 턱선을 따라 잘린 가장자리가 드러난다.
-  back: [
-    [[463, 190], [489, 202], [489, 227], [470, 241], [463, 243]],
-    [[530, 196], [547, 176], [548, 244], [540, 240], [530, 228]],
-  ],
-  // 프릴의 가장자리가 머리카락의 윤곽선과 한 줄로 겹친 자리. 같은 선을 몸 레이어에도 한 벌 둔다.
-  frillEdge: [],
-  // 리본 뒤에서 머리카락이 없는 자리(가닥의 윤곽선을 리본 뒤로 곧게 이었을 때 그 바깥).
-  noHairBehind: [],
-  // 얼굴: 아래는 턱선 바로 바깥, 위는 넉넉하게 잡는다(머리카락은 색으로 빠진다).
-  face: [[456, 196], [462, 201], [470, 206.5], [480, 211.5], [490, 215.5], [500, 218.5], [508, 220], [516, 217], [523, 212.5], [531, 206], [539, 198], [546, 189], [551, 181], [554, 173], [557, 165], [558, 100], [438, 100], [438, 180]],
-  // 몸: 턱 아래의 목과 옷, 팔. 이 밖에 있는 것은 색이 옅어도 머리카락이다.
-  body: [[486, 203], [533, 203], [540, 228], [560, 240], [585, 245], [610, 258], [640, 300], [660, 380], [668, 420], [700, 470], [735, 560], [748, 600], [775, 650], [770, 690], [770, 704], [232, 704], [232, 690], [228, 650], [262, 600], [275, 560], [310, 470], [350, 425], [352, 380], [365, 300], [395, 258], [425, 245], [470, 232], [484, 226]],
-  // 머리 장식(꽃과 리본)
-  // 리본은 파란 화소만 고르므로 넉넉하게 잡고, 꽃은 흰 꽃잎까지 통째로 넣는다(flower).
-  orn: [[534, 38], [550, 28], [575, 22], [598, 40], [625, 60], [640, 95], [648, 140], [652, 172], [640, 180], [600, 180], [583, 165], [576, 140], [570, 110], [558, 96], [540, 86], [533, 60]],
-  flower: [[538, 40], [556, 32], [580, 36], [592, 55], [590, 78], [577, 91], [553, 89], [537, 72], [535, 55]],
-  // 귀걸이: 머리카락과 함께 움직인다.
-  earrings: [
-    [[439, 184], [457, 184], [457, 206], [439, 206]],
-    [[551, 168], [569, 168], [569, 189], [551, 189]],
-  ],
-};
-
-// 머리카락 색인가(갈색 계열). 옷의 흰색, 리본의 남색, 피부의 밝은 살색은 빠진다.
-function hairColor(r, g, b) {
-  // 턱 밑의 그늘진 머리카락은 보랏빛이 돌아서 파랑이 빨강보다 조금 클 수 있다. 옷의 그늘(연보라)은 빨강과 초록의 차이가 작아서 빠진다.
-  return r > 36 && r < 214 && r - g > 10 && r - g < 72 && b - g > -6 && b - g < 36 && r - b > -7;
-}
-
 function inside(poly, x, y) {
   let hit = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i, i += 1) {
@@ -183,6 +123,8 @@ function inside(poly, x, y) {
 export { inside };
 
 export function cut(image, lid) {
+  // 머리카락의 색: 윤곽선(ink), 옅은 가닥을 풀 때의 기준(ref), 뒤로 넘어간 머리카락(shade), 턱 밑의 그늘(dim)
+  const TONE = FIX.tone;
   const { width: W, height: H, data } = image;
   const N = W * H;
   const polyMask = (poly) => {
@@ -265,6 +207,8 @@ export function cut(image, lid) {
   for (let i = 0; i < N; i += 1) hc[i] = A[i] && hairColor(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) ? 1 : 0;
   const eyes = polyMask([POLY.eyeL, POLY.eyeR]);
   let hair = components(and(dilate(erode(hc, 1), 2), hc), 80);
+  // 옷이 머리카락과 같은 색인 캐릭터는 머리카락이 있는 자리(hairZone)를 따로 잡아 둔다.
+  if (POLY.hairZone) hair = and(hair, polyMask(POLY.hairZone));
   const neckSide = polyMask(POLY.neck);
   // 프릴의 테두리 둘레에서는 밝은 화소를 머리카락으로 보지 않는다. 머리카락에 섞이면 머리카락이 한 화소 움직일 때
   // 그 밝은 화소가 제자리에 남은 프릴의 테두리선을 덮어 흰 점선이 된다.
@@ -365,20 +309,19 @@ export function cut(image, lid) {
   // 얼굴에 두면 고개를 돌릴 때 그 점들이 얼굴을 따라 살 위로 나오고, 머리카락에는 구멍이 남는다.
   face = and(dilate(erode(face, 1), 1), face);
   face = components(upperOf(face, eyeOnly), 'biggest');
-  const upper3 = (a, b, c) => upperOf(upperOf(a, b), c);
   // 목의 왼쪽 윤곽선 위쪽과, 양쪽 턱선 바로 밑의 목 살(얼굴의 자리가 턱선보다 조금 넓어서 얼굴로 읽힌 부분)
-  const neckLeftLine = upper3(polyMask([[488.6, 211.6], [491, 211.6], [491, 222], [488.6, 222]]), polyMask([[489, 213], [500, 217.4], [489, 223]]), polyMask([[526.6, 204.6], [531, 204.6], [531, 214], [518.6, 214], [519.6, 211], [520.6, 210], [521.6, 209], [523.6, 208], [524.6, 207], [525.6, 206]]));
+  const neckLeftLine = polyMask(FIX.neckUnder ?? []);
   // 턱 밑의 그늘진 머리카락과 맞닿은 턱선은 짙어서 머리카락으로 읽힌다. 그 머리카락은 몸 레이어로 옮기므로(POLY.back),
   // 턱선은 얼굴에 넣어야 고개를 움직일 때 얼굴과 함께 간다.
   {
     // 목의 윤곽선이 턱에 닿는 자리는 뺀다(거기까지 얼굴에 넣으면 턱 밑에 짧은 선이 매달린다).
-    const neckTop = upperOf(dilate(neckSide, 1), polyMask([[488.6, 211.6], [491, 211.6], [491, 222], [488.6, 222]]));
+    const neckTop = upperOf(dilate(neckSide, 1), polyMask(FIX.neckTopL ?? []));
     // 목의 왼쪽 윤곽선 위쪽은 얼굴의 자리 안에 들어와 있다. 얼굴에서 빼서 몸(목)에 둔다.
     for (let i = 0; i < N; i += 1) if (neckLeftLine[i]) face[i] = 0;
-    const neckTopR = polyMask([[527.5, 205], [531.5, 205], [531.5, 212], [527.5, 212]]);
+    const neckTopR = polyMask(FIX.neckTopR ?? []);
     // 턱 아래쪽(목 위)에서도 같다. 얼굴의 자리 바로 밖에 남은 턱선의 짙은 화소가 몸에 있으면 턱이 움직일 때 점으로 남는다.
-    const chin = polyMask([[491, 212], [527, 203], [527, 216], [508, 223], [491, 218]]);
-    const zone = and(and(upperOf(dilate(polyMask(POLY.back), 9), chin), dilate(face, 2)), not(upperOf(neckTop, neckTopR)));
+    const chin = polyMask(FIX.chin ?? []);
+    const zone = and(and(upperOf(dilate(polyMask(POLY.back ?? []), 9), chin), dilate(face, 2)), not(upperOf(neckTop, neckTopR)));
     for (let i = 0; i < N; i += 1) {
       if (!zone[i] || face[i] || !A[i] || orn[i]) continue;
       if (0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2] < 150) { face[i] = 1; hair[i] = 0; }
@@ -457,8 +400,8 @@ export function cut(image, lid) {
     }
     return own;
   };
-  const browL = browOf(POLY.brow.L);
-  const browR = browOf(POLY.brow.R);
+  const browL = POLY.brow ? browOf(POLY.brow.L) : new ImageData(W, H);
+  const browR = POLY.brow ? browOf(POLY.brow.R) : new ImageData(W, H);
   // 머리카락을 앞에 있는 것(리본, 머리 장식) 밑으로 이어 그린다. 경계를 거울 삼아 안쪽의 그림을 뒤집어 붙이므로
   // 가닥의 결과 명암이 이어진다. 끝에는 짙은 윤곽선을 두고 흐리게 닫는다. 머리카락이 흔들려 앞의 것에서 벗어날 때만 보인다.
   const extendUnder = (out, own, cover, reach) => {
@@ -472,7 +415,7 @@ export function cut(image, lid) {
     const clip = polyMask(POLY.noHairBehind);
     const target = and(behind, not(clip));
     for (let i = 0; i < N; i += 1) if (behind[i] && clip[i]) out.data[i * 4 + 3] = 0;
-    const ink = [78, 50, 60];
+    const ink = TONE.ink;
     for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
       const i = y * W + x;
       if (!target[i]) continue;
@@ -570,7 +513,7 @@ export function cut(image, lid) {
   {
     const nearBg = dilate(not(A), 2);
     const nearSolid = dilate(upperOf(upperOf(body, face), orn), 2);
-    const ref = [112, 86, 97];
+    const ref = TONE.ref;
     for (let i = 0; i < N; i += 1) {
       if (!hairAll[i] || !nearBg[i] || nearSolid[i]) continue;
       const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
@@ -799,7 +742,7 @@ export function cut(image, lid) {
   // 그림의 바깥 윤곽에서 네 화소 안쪽까지만 채우고 가장자리는 흐리게 닫는다(윤곽 밖으로 움직이지 않는 덩어리가 보이지 않게).
   const torsoFill = erode(dilate(body, 10), 10);
   const torso = new Uint8Array(N);
-  const collarTop = 230 - CROP.y;
+  const collarTop = (FIX.collarTop ?? 0) - CROP.y;
   for (let i = 0; i < N; i += 1) torso[i] = body[i] || (torsoFill[i] && Math.floor(i / W) >= collarTop) ? 1 : 0;
   const torsoWide = dilate(torso, 4);
   // 옷과 뒤 머리카락의 경계는 한 화소쯤 흐리게 섞는다(계단이 지지 않게). 옷의 가장자리에는 윤곽선의 흐린 화소가 이미 있어서 옷을 더 넓히지는 않는다.
@@ -815,7 +758,8 @@ export function cut(image, lid) {
     }
     torsoSoft = next;
   }
-  const backZone = and(and(and(hairAll, not(torso)), dilate(torso, 16)), erode(A, 4));
+  // 머리카락이 짧아 어깨 뒤로 넘어가지 않는 캐릭터(FIX.noBackShade)는 채우지 않는다.
+  const backZone = FIX.noBackShade ? new Uint8Array(N) : and(and(and(hairAll, not(torso)), dilate(torso, 16)), erode(A, 4));
   let backSoft = Float32Array.from(backZone);
   for (let pass = 0; pass < 3; pass += 1) {
     const next = Float32Array.from(backSoft);
@@ -830,7 +774,7 @@ export function cut(image, lid) {
   const nearNeckSide = dilate(neckSide, 3);
   const wideNeckSide = dilate(neckSide, 14);
   const shadeFrill = (out) => {
-    const shade = [104, 74, 88];
+    const shade = TONE.shade;
     for (let i = 0; i < N; i += 1) {
       if (frillLine[i] || torso[i] || !hairAll[i]) continue;
       // 몸에 바로 붙은 자리는 꽉 채운다(틈으로 배경이 비치지 않게). 바깥쪽 가장자리만 흐리게 한다.
@@ -839,7 +783,7 @@ export function cut(image, lid) {
       // 목 옆에서는 섞지 않는다. 살색이 번진 화소가 목의 윤곽선 바깥에 밝은 점으로 남는다.
       const cloth = out.data[i * 4 + 3] > 0 && !nearNeckSide[i] ? ramp(0.15, 0.6, torsoSoft[i]) * 0.8 : 0;
       // 목 옆의 머리카락은 턱 밑의 그늘이라 더 짙고 보랏빛이 돈다. 같은 색으로 채워야 고개를 돌릴 때 네모난 조각으로 보이지 않는다.
-      const tone = wideNeckSide[i] ? [92, 77, 91] : shade;
+      const tone = wideNeckSide[i] ? TONE.dim : shade;
       for (let c = 0; c < 3; c += 1) out.data[i * 4 + c] = out.data[i * 4 + c] * cloth + tone[c] * (1 - cloth);
       out.data[i * 4 + 3] = Math.round(Math.max(cloth, back) * 255);
     }
@@ -859,7 +803,7 @@ export function cut(image, lid) {
   // 밑의 레이어는 안쪽의 밝은 색으로 메운다. 겹치면 원화와 거의 같고, 어긋나도 자국이 남지 않는다.
   const fb = upper(skin, and(body, not(bow)));
   // 턱 밑의 자리(POLY.back)에서도 풀지 않는다. 거기서는 머리카락을 몸 레이어로 옮기므로 턱선이 얼굴에 온전히 있어야 한다.
-  const keepOut = upper(dilate(eyeOnly, 4), browZone, frillNear, dilate(bow, 3), neckSide, and(dilate(polyMask(POLY.back), 8), dilate(face, 4)));
+  const keepOut = upper(dilate(eyeOnly, 4), browZone, frillNear, dilate(bow, 3), neckSide, and(dilate(polyMask(POLY.back ?? []), 8), dilate(face, 4)));
   const fbNear1 = dilate(fb, 1);
   const hairBand = and(and(hairAll, dilate(fb, 2)), not(keepOut));
   const fbBand = and(and(fb, dilate(hairAll, 1)), not(keepOut));
@@ -926,9 +870,9 @@ export function cut(image, lid) {
     return out;
   };
   // 턱 밑의 머리카락을 몸 레이어로 옮긴다.
-  const backMask = polyMask(POLY.back);
+  const backMask = polyMask(POLY.back ?? []);
   // 머리카락 레이어에서는 턱 바로 밑(목 위)에 남는 조각도 함께 뺀다.
-  const backDrop = upper(backMask, polyMask([[487.5, 196], [531.5, 196], [531.5, 228], [487.5, 228]]));
+  const backDrop = upper(backMask, polyMask(FIX.backDrop ?? []));
   let backSoftM = Float32Array.from(backDrop);
   for (let pass = 0; pass < 3; pass += 1) {
     const next = Float32Array.from(backSoftM);
@@ -945,7 +889,7 @@ export function cut(image, lid) {
   // 몸 레이어에는 자리보다 여덟 화소 넓게 둔다. 머리카락 레이어의 경계가 움직여도 그 밑이 비지 않는다.
   const backWide = dilate(backMask, 8);
   const backToBody = (out) => {
-    const tone = [92, 77, 91];
+    const tone = TONE.dim;
     for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
       const i = y * W + x;
       // 옷의 가장자리에서 머리카락 레이어로 풀어 두었던 섞인 화소는 원래 색으로 되돌린다(그 위의 머리카락 레이어를 뺐으므로).
@@ -964,7 +908,7 @@ export function cut(image, lid) {
     // 턱에 가려진 목의 위쪽을 정해 둔다(턱이 들리거나 옆으로 비켜나면 보인다). 목의 윤곽선은 바로 아래의 화소를 그대로 올려 써서
     // 굵기와 색이 이어지게 하고, 그 안쪽은 목의 살색, 바깥쪽은 그늘진 머리카락 색으로 채운다.
     // 정해 두지 않으면 번진 살색이 윤곽선 바깥까지 나가 있어서, 턱 끝 옆에 분홍 조각으로 보인다.
-    for (const side of [{ x0: 470, x1: 495, y0: 186, y1: 212, line: [489, 491], src: 214, fill: 222, skin: 1 }, { x0: 515, x1: 550, y0: 176, y1: 209, line: [527, 529], src: 212, fill: 222, skin: -1 }]) {
+    for (const side of FIX.neckSides ?? []) {
       for (let fy = side.y0; fy < side.y1; fy += 1) for (let fx = side.x0; fx < side.x1; fx += 1) {
         const i = (fy - CROP.y) * W + fx - CROP.x;
         if (!face[i] && !hairAll[i]) continue;
@@ -983,8 +927,8 @@ export function cut(image, lid) {
     for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
       const i = y * W + x;
       const fx = x + CROP.x;
-      if (!neckLeftLine[i] || !body[i] || lumAt(i) > 212 || (fx >= 489 && fx <= 490) || (fx >= 527 && fx <= 529)) continue;
-      const src = (222 - CROP.y) * W + x;
+      if (!neckLeftLine[i] || !body[i] || lumAt(i) > 212 || (FIX.neckCols ?? []).some(([c0, c1]) => fx >= c0 && fx <= c1)) continue;
+      const src = ((FIX.neckFillRow ?? 0) - CROP.y) * W + x;
       for (let c = 0; c < 3; c += 1) out.data[i * 4 + c] = data[src * 4 + c];
     }
     return out;
@@ -1027,9 +971,11 @@ export function cut(image, lid) {
     }
     return out;
   };
+  // 얼굴 밑으로 몸을 이어 그리는 자리. 정해 주면(FIX.underFace) 그 안에서만 잇는다(목만 잇고 옷깃은 잇지 않을 때).
+  const underFace = FIX.underFace ? polyMask(FIX.underFace) : new Uint8Array(N).fill(1);
   const layers = {
     // 가려진 자리는 밝은 색(살, 옷)으로만 메운다. 윤곽선이나 리본의 짙은 색이 번지면 고개를 돌릴 때 턱 밑에 얼룩이 보인다.
-    body: backToBody(fixNeckRim(shadeFrill(layer(upper(and(and(body, not(neckRim)), not(fringeFb)), frillLine), upper(and(hairAll, torsoWide), and(face, dilate(body, 18)), orn), 18, { extra: upper(neckRim, and(fringeFb, body)), seed: (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b > 150 })))),
+    body: backToBody(fixNeckRim(shadeFrill(layer(upper(and(and(body, not(neckRim)), not(fringeFb)), frillLine), upper(and(hairAll, torsoWide), and(and(face, dilate(body, 18)), underFace), orn), 18, { extra: upper(neckRim, and(fringeFb, body)), seed: (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b > 150 })))),
     // 얼굴 뒤에 깔리는 머리카락에서는 섞인 화소를 머리카락의 색으로 메운다(얼굴이 비켜날 때 밝은 점선이 보이지 않게).
     under: dropBack(dropFrillRim(clearNearNeck(layer(and(hairAll, not(fringeHair)), upper(face, fringeBySkin), 8))), false),
     // 앞머리 밑의 얼굴은 살색으로만 메운다(속눈썹이나 윤곽선의 어두운 색이 번지지 않게).

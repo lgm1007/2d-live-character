@@ -212,6 +212,17 @@ if (mode === 'shots') {
     await b.run(`${READY} L.advance(1.0);`);
     await save(name);
   }
+  // 소년: 가만히 있을 때와 표정
+  await b.size(560, 628, 1);
+  await b.open('index.html?ui=0&char=boy');
+  await b.run(`${READY} L.advance(1.0);`);
+  await save('boy-rest');
+  await b.size(440, 440);
+  await b.open('index.html?ui=0&zoom=face&char=boy');
+  for (const f of ['normal', 'happy', 'surprised', 'sad', 'angry', 'blink']) {
+    await b.run(`${READY} L.setFace('${f}'); L.advance(1.2);`);
+    await save(`boy-face-${f}`);
+  }
   // 레이어
   await b.size(2470, 2170, 0.5);
   await b.open('tools/cut.html?show=body,under,face,eyeL,eyeR,shutL,shutR,hair,browL,browR,bow,orn');
@@ -283,7 +294,12 @@ if (mode === 'shots') {
   await b.size(1350, 556, 1);
   await b.open('tools/identity.html');
   const identity = JSON.parse(await b.run('return JSON.stringify(window.result)'));
-  console.log({ requests: urls.length, outside, errors: b.errors, state, calmWhenReduced: calm, identity });
+  // 다른 캐릭터로 바꿔도 오류 없이 그려지는지, 그 캐릭터도 원화와 같은지 본다.
+  await b.open('index.html');
+  const switched = await b.run('const L = liveCharacter; const ok = await L.setCharacter("boy"); return { ok, character: L.character, mesh: L.mesh, characters: L.characters.map((c) => c.id) };');
+  await b.open('tools/identity.html?char=boy');
+  const identityBoy = JSON.parse(await b.run('return JSON.stringify(window.result)'));
+  console.log({ requests: urls.length, outside, errors: b.errors, state, calmWhenReduced: calm, identity, switched, identityBoy });
   b.close();
 } else {
   console.log('사용: node tools/capture.mjs shots | gif | nogl | check');

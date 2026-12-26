@@ -30,7 +30,7 @@
         const f = document.createElement('figure');
         const frame = document.createElement('iframe');
         frame.width = w; frame.height = h;
-        frame.src = `../index.html?ui=0&zoom=${p.get('zoom') ?? 'bust'}`;
+        frame.src = `../index.html?ui=0&zoom=${p.get('zoom') ?? 'bust'}` + (p.get('char') ? `&char=${p.get('char')}` : '');
         const cap = document.createElement('figcaption');
         cap.textContent = name;
         f.append(frame, cap);

@@ -1,25 +1,21 @@
 import { Renderer, drawStill } from './renderer.js';
 import { Character, FACES, MOTIONS } from './character.js';
-import { HEAD } from './rig.js';
+import { makeRig } from './rig.js';
+import girl from './characters/girl.js';
+import boy from './characters/boy.js';
 
 const MESSAGE_READY = 'live-character:ready';
 const MESSAGE_CHANGE = 'live-character:change';
 const MESSAGE_SET = 'live-character:set';
+const MESSAGE_CHARACTER = 'live-character:character';
 
-const ART_URL = new URL('./art/', import.meta.url).href;
+// 고를 수 있는 캐릭터. 첫째가 처음에 나온다.
+const CHARACTERS = [girl, boy];
+
+const artUrl = (id) => new URL(`./art/${id}/`, import.meta.url).href;
 const MAX_PIXELS = 2600000; // 캔버스 해상도 상한(가로×세로)
 const DPR = [2, 1.5, 1.25, 1, 0.8]; // ?q=0~4: 화면 배율의 상한
 const IDLE_LOOK = 3600; // 포인터가 이만큼 멈춰 있으면(밀리초) 정면을 본다
-
-// 화면에 담는 범위(원화의 화소): 위·아래, 가로 가운데, 좌우 너비의 절반. anchor 가 bottom 이면 그림의 아래를 틀의 아래에 붙인다.
-// 화면에는 언제나 상반신(bust)이 나온다. 나머지 둘은 tools/ 의 확인 도구가 ?zoom= 으로만 쓴다.
-const FRAMES = {
-  bust: { top: -12, bottom: 325, cx: 296, half: 134, anchor: 'bottom' },
-  // 얼굴만 크게(표정을 확인할 때)
-  face: { top: 75, bottom: 256, cx: 292, half: 92, anchor: 'center' },
-  // 전신 원화 전체(608×1536 틀에서 화소가 일대일로 맞는다. 원화와 대조할 때)
-  art: { top: 0, bottom: 1536, cx: 304, half: 304, anchor: 'bottom' },
-};
 
 const stage = document.getElementById('stage');
 const canvas = document.getElementById('canvas');
@@ -29,6 +25,10 @@ const nowText = document.getElementById('now-text');
 
 const params = new URLSearchParams(window.location.search);
 if (params.get('ui') === '0') stage.classList.add('no-ui');
+// 지금 캐릭터와 그 변형 규칙, 화면에 담는 범위. 화면에는 언제나 상반신(bust)이 나오고 나머지는 tools/ 의 확인 도구가 ?zoom= 으로만 쓴다.
+let who = CHARACTERS.find((c) => c.id === params.get('char')) ?? CHARACTERS[0];
+let rig = makeRig(who);
+let FRAMES = who.frames;
 const fixedLevel = params.has('q') ? Math.min(DPR.length - 1, Math.max(0, Math.round(Number(params.get('q')) || 0))) : null;
 
 const renderer = new Renderer(canvas);
@@ -47,6 +47,7 @@ let size = { W: 0, H: 0, right: 0, bottom: 0 };
 let view = null; // 지금 그리는 배치 { scale, x, y, width, height }
 let frameId = 'bust';
 let userFrame = params.get('zoom') in FRAMES ? params.get('zoom') : null;
+let switching = 0; // 캐릭터를 바꾸는 요청의 번호(늦게 끝난 앞선 요청을 버린다)
 let onScreen = true;
 let paused = false;
 let raf = 0;
@@ -82,6 +83,15 @@ function button(text, key) {
   return b;
 }
 
+const whoButtons = new Map();
+CHARACTERS.forEach((c) => {
+  const b = button(c.name);
+  b.setAttribute('aria-pressed', String(c === who));
+  b.addEventListener('click', () => setCharacter(c.id));
+  whoButtons.set(c.id, b);
+  document.getElementById('characters').append(b);
+});
+
 const motionButtons = new Map();
 MOTIONS.forEach((m, i) => {
   const b = button(m.name, String((i + 1) % 10));
@@ -103,6 +113,36 @@ function setFace(id) {
   if (!character.setFace(id)) return false;
   for (const [key, b] of faceButtons) b.setAttribute('aria-pressed', String(key === id));
   return true;
+}
+
+// 캐릭터를 바꾼다. 새 그림을 다 받은 뒤에 바꾸므로 그동안에는 앞의 캐릭터가 그대로 보인다.
+function setCharacter(id) {
+  const next = CHARACTERS.find((c) => c.id === id);
+  if (!next) return Promise.resolve(false);
+  if (next === who && renderer.rig) return Promise.resolve(true);
+  const ticket = (switching += 1);
+  const nextRig = makeRig(next);
+  for (const [key, b] of whoButtons) b.setAttribute('aria-pressed', String(key === id));
+  if (!renderer.ok) {
+    who = next;
+    rig = nextRig;
+    FRAMES = next.frames;
+    layout();
+    if (size.W) drawStill(canvas, artUrl(who.id), viewTarget(), Math.min(window.devicePixelRatio || 1, 2), rig).catch(() => {});
+    return Promise.resolve(true);
+  }
+  return renderer.load(artUrl(next.id), nextRig).then(() => {
+    if (ticket !== switching) return false;
+    who = next;
+    rig = nextRig;
+    FRAMES = next.frames;
+    view = null;
+    layout();
+    step(1 / 60);
+    kick();
+    notify(MESSAGE_CHARACTER, who.id);
+    return true;
+  });
 }
 
 function setZoom(id) {
@@ -214,8 +254,8 @@ renderer.onrestore = () => {
 function lookAtPointer(x, y) {
   if (!view) return;
   const rect = stage.getBoundingClientRect();
-  const hx = view.x + HEAD.mid[0] * view.scale;
-  const hy = view.y + HEAD.mid[1] * view.scale;
+  const hx = view.x + rig.HEAD.mid[0] * view.scale;
+  const hy = view.y + rig.HEAD.mid[1] * view.scale;
   const range = Math.max(150, Math.min(size.W, size.H) * 0.55);
   character.setLook((x - rect.left - hx) / range, -(y - rect.top - hy) / range, true);
   lastMove = performance.now();
@@ -258,6 +298,12 @@ window.addEventListener('keydown', (e) => {
     const i = FACES.findIndex((f) => f.id === character.faceId);
     setFace(FACES[(i + (e.key === 'ArrowRight' ? 1 : FACES.length - 1)) % FACES.length].id);
     e.preventDefault();
+    return;
+  }
+  if (e.key === 'c' || e.key === 'C') {
+    // 다음 캐릭터로 바꾼다.
+    setCharacter(CHARACTERS[(CHARACTERS.indexOf(who) + 1) % CHARACTERS.length].id);
+    e.preventDefault();
   }
 });
 
@@ -266,7 +312,9 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('message', (event) => {
   const data = event.data;
   if (!data || data.type !== MESSAGE_SET) return;
-  character.play(String(data.value));
+  // 캐릭터의 이름이 오면 캐릭터를 바꾸고, 그 밖에는 모션으로 본다.
+  if (CHARACTERS.some((c) => c.id === data.value)) setCharacter(data.value);
+  else character.play(String(data.value));
 });
 
 document.addEventListener('visibilitychange', kick);
@@ -293,6 +341,12 @@ if ('ResizeObserver' in window) {
 window.liveCharacter = {
   motions: MOTIONS.map((m) => ({ id: m.id, name: m.name, duration: m.dur })),
   faces: FACES.map((f) => ({ id: f.id, name: f.name })),
+  characters: CHARACTERS.map((c) => ({ id: c.id, name: c.name })),
+  get character() {
+    return who.id;
+  },
+  // 캐릭터를 바꾼다. 다 바뀌면 true 로 끝나는 Promise 를 준다.
+  setCharacter,
   get motion() {
     return character.motionId;
   },
@@ -387,7 +441,7 @@ nowText.textContent = character.motionName;
 
 if (renderer.ok) {
   renderer
-    .load(ART_URL)
+    .load(artUrl(who.id), rig)
     .then(() => {
       layout();
       step(1 / 60);
@@ -404,5 +458,5 @@ if (renderer.ok) {
   document.getElementById('nogl').hidden = false;
   stage.classList.add('no-ui');
   layout();
-  if (size.W) drawStill(canvas, ART_URL, viewTarget(), Math.min(window.devicePixelRatio || 1, 2)).catch(() => {});
+  if (size.W) drawStill(canvas, artUrl(who.id), viewTarget(), Math.min(window.devicePixelRatio || 1, 2), rig).catch(() => {});
 }

@@ -23,9 +23,11 @@
       // 아무것도 움직이지 않을 때의 실행 화면이 원화와 화소 단위로 같은지 잰다.
       // ?view=x,y,w,h 로 보여 줄 자리를 고른다(전신 그림에서 잘라 낸 608×1536 안의 화소). 재는 것은 언제나 전체다.
       import { FULL, matteWhite } from './cut.js';
+      import { pick } from './pick.js';
       const BG = [252, 241, 246];
       const p = new URLSearchParams(location.search);
-      const [vx, vy, vw, vh] = (p.get('view') ?? `0,0,${FULL.w},704`).split(',').map(Number);
+      const who = await pick(p.get('char') ?? 'girl');
+      const [vx, vy, vw, vh] = (p.get('view') ?? `0,0,${FULL.w},${Math.min(704, FULL.h)}`).split(',').map(Number);
       const cv = (id) => document.getElementById(id);
       for (const id of ['a', 'b', 'c']) { cv(id).width = vw; cv(id).height = vh; }
       const img = new Image();
@@ -46,7 +48,8 @@
         r.putImageData(src, 0, 0);
         cv('a').getContext('2d').drawImage(raw, -vx, -vy);
         const live = cv('live');
-        live.src = '../index.html?ui=0&q=3&zoom=art';
+        live.width = FULL.w;
+        live.src = `../index.html?ui=0&q=3&zoom=art&char=${who.id}`;
         live.onload = () => {
           const tick = () => {
             const L = live.contentWindow.liveCharacter;
@@ -89,7 +92,7 @@
           tick();
         };
       };
-      img.src = '../art/full-body.png';
+      img.src = who.art + 'full-body.png';
     </script>
   </body>
 </html>

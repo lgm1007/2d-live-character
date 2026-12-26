@@ -14,15 +14,17 @@
   <body>
     <div class="row" id="row"></div>
     <script type="module">
-      // 원화 시트의 상반신 그림을 움직임 단위(몸, 얼굴, 머리카락, 머리 장식)로 나눈다.
+      // 전신 원화를 움직임 단위(몸, 얼굴, 머리카락, 머리 장식)로 나눈다. ?char=girl|boy 로 캐릭터를 고른다.
       // 레이어마다 위 레이어에 가려진 자리를 주변 색으로 메워서, 위 레이어가 움직여도 구멍이 나지 않게 한다.
-      // 사용: node tools/cut.mjs  (이 페이지를 헤드리스 크롬으로 열어 src/art/*.png 를 쓴다)
+      // 사용: node tools/cut.mjs girl  (이 페이지를 헤드리스 크롬으로 열어 src/art/girl/*.png 를 쓴다)
       import { CROP, FULL, LID, cut, matteWhite } from './cut.js';
+      import { pick } from './pick.js';
 
       const p = new URLSearchParams(location.search);
+      const who = await pick(p.get('char') ?? 'girl');
       const show = (p.get('show') ?? 'mask,body,under,face,eyeL,shutL,hair,orn,all,diff').split(',');
       const load = (url) => new Promise((resolve, reject) => { const im = new Image(); im.onload = () => resolve(im); im.onerror = reject; im.src = url; });
-      Promise.all([load('../art/full-body.png'), load('../art/art-sheet.png')]).then(([img, sheet]) => {
+      Promise.all([load(who.art + 'full-body.png'), load(who.art + 'sheet.png')]).then(([img, sheet]) => {
         // 전신 그림에서 배경을 떼고, 머리카락이 끝나는 높이까지만 레이어로 가른다. 그 아래는 몸 레이어에 그대로 붙인다.
         const full = document.createElement('canvas');
         full.width = FULL.w; full.height = FULL.h;
@@ -70,6 +72,8 @@
         const urls = {};
         for (const [name, data] of Object.entries(out.layers)) {
           const c = add(name, data);
+          // 이 캐릭터가 쓰지 않는 레이어는 내보내지 않는다.
+          if (!who.cfg.layers.some((l) => l.name === name)) continue;
           // 내보내는 그림은 전신 크기다. 몸 레이어에만 아래쪽(치마와 다리)이 있다.
           const whole = document.createElement('canvas');
           whole.width = FULL.w; whole.height = FULL.h;
