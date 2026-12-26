@@ -138,6 +138,13 @@ export const POLY = {
     [[489, 221], [497, 221], [497, 238], [489, 238]],
     [[526, 221], [534.5, 221], [534.5, 236], [526, 236]],
   ],
+  // 턱 밑에서 목 양옆에 있는 그늘진 머리카락의 자리(위로는 턱선 안쪽까지 넉넉하게). 목 뒤에 붙어 있는 머리카락이라
+  // 몸 레이어에 두어 목과 한 장으로 움직이게 한다. 얼굴은 몸보다 위에 그려지므로 고개를 움직이면 턱이 그 위를 미끄러진다.
+  // 머리카락 레이어에 두면 고개를 따라 움직여서 목에서 벌어지거나, 턱선을 따라 잘린 가장자리가 드러난다.
+  back: [
+    [[463, 190], [489, 202], [489, 227], [470, 241], [463, 243]],
+    [[530, 196], [547, 176], [548, 244], [540, 240], [530, 228]],
+  ],
   // 프릴의 가장자리가 머리카락의 윤곽선과 한 줄로 겹친 자리. 같은 선을 몸 레이어에도 한 벌 둔다.
   frillEdge: [],
   // 리본 뒤에서 머리카락이 없는 자리(가닥의 윤곽선을 리본 뒤로 곧게 이었을 때 그 바깥).
@@ -358,6 +365,22 @@ export function cut(image, lid) {
   // 얼굴에 두면 고개를 돌릴 때 그 점들이 얼굴을 따라 살 위로 나오고, 머리카락에는 구멍이 남는다.
   face = and(dilate(erode(face, 1), 1), face);
   face = components(upperOf(face, eyeOnly), 'biggest');
+  // 목의 왼쪽 윤곽선 위쪽과, 턱선 바로 밑의 목 살(얼굴의 자리가 턱선보다 조금 넓어서 얼굴로 읽힌 부분)
+  const neckLeftLine = upperOf(polyMask([[488.6, 211.6], [491, 211.6], [491, 222], [488.6, 222]]), polyMask([[489, 213], [500, 217.4], [489, 223]]));
+  // 턱 밑의 그늘진 머리카락과 맞닿은 턱선은 짙어서 머리카락으로 읽힌다. 그 머리카락은 몸 레이어로 옮기므로(POLY.back),
+  // 턱선은 얼굴에 넣어야 고개를 움직일 때 얼굴과 함께 간다.
+  {
+    // 목의 윤곽선이 턱에 닿는 자리는 뺀다(거기까지 얼굴에 넣으면 턱 밑에 짧은 선이 매달린다).
+    const neckTop = upperOf(dilate(neckSide, 1), polyMask([[488.6, 211.6], [491, 211.6], [491, 222], [488.6, 222]]));
+    // 목의 왼쪽 윤곽선 위쪽은 얼굴의 자리 안에 들어와 있다. 얼굴에서 빼서 몸(목)에 둔다.
+    for (let i = 0; i < N; i += 1) if (neckLeftLine[i]) face[i] = 0;
+    const neckTopR = polyMask([[527.5, 205], [531.5, 205], [531.5, 212], [527.5, 212]]);
+    const zone = and(and(dilate(polyMask(POLY.back), 9), dilate(face, 2)), not(upperOf(neckTop, neckTopR)));
+    for (let i = 0; i < N; i += 1) {
+      if (!zone[i] || face[i] || !A[i] || orn[i]) continue;
+      if (0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2] < 150) { face[i] = 1; hair[i] = 0; }
+    }
+  }
   const earrings = and(polyMask(POLY.earrings), A);
   face = and(and(face, not(earrings)), not(tipMask));
 
@@ -831,7 +854,8 @@ export function cut(image, lid) {
   // 그래서 그 화소를 "짙은 선이 얼마만큼 덮였는가"로 풀어서, 머리카락 레이어에는 짙은 색을 그만큼의 불투명도로 두고
   // 밑의 레이어는 안쪽의 밝은 색으로 메운다. 겹치면 원화와 거의 같고, 어긋나도 자국이 남지 않는다.
   const fb = upper(skin, and(body, not(bow)));
-  const keepOut = upper(dilate(eyeOnly, 4), browZone, frillNear, dilate(bow, 3), neckSide);
+  // 턱 밑의 자리(POLY.back)에서도 풀지 않는다. 거기서는 머리카락을 몸 레이어로 옮기므로 턱선이 얼굴에 온전히 있어야 한다.
+  const keepOut = upper(dilate(eyeOnly, 4), browZone, frillNear, dilate(bow, 3), neckSide, and(dilate(polyMask(POLY.back), 8), dilate(face, 4)));
   const fbNear1 = dilate(fb, 1);
   const hairBand = and(and(hairAll, dilate(fb, 2)), not(keepOut));
   const fbBand = and(and(fb, dilate(hairAll, 1)), not(keepOut));
@@ -897,19 +921,89 @@ export function cut(image, lid) {
     for (let i = 0; i < N; i += 1) if (bowFringe[i]) out.data[i * 4 + 3] = 0;
     return out;
   };
+  // 턱 밑의 머리카락을 몸 레이어로 옮긴다.
+  const backMask = polyMask(POLY.back);
+  // 머리카락 레이어에서는 턱 바로 밑(목 위)에 남는 조각도 함께 뺀다.
+  const backDrop = upper(backMask, polyMask([[487.5, 196], [531.5, 196], [531.5, 228], [487.5, 228]]));
+  let backSoftM = Float32Array.from(backDrop);
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = Float32Array.from(backSoftM);
+    for (let y = 1; y < H - 1; y += 1) for (let x = 1; x < W - 1; x += 1) {
+      const i = y * W + x;
+      let sum = 0;
+      for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) sum += backSoftM[i + dy * W + dx];
+      next[i] = sum / 9;
+    }
+    backSoftM = next;
+  }
+  const nearFace2 = dilate(face, 2);
+  const nearFace6 = dilate(face, 6);
+  // 몸 레이어에는 자리보다 여덟 화소 넓게 둔다. 머리카락 레이어의 경계가 움직여도 그 밑이 비지 않는다.
+  const backWide = dilate(backMask, 8);
+  const backToBody = (out) => {
+    const tone = [92, 77, 91];
+    const line = [58, 30, 45];
+    for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+      const i = y * W + x;
+      // 옷의 가장자리에서 머리카락 레이어로 풀어 두었던 섞인 화소는 원래 색으로 되돌린다(그 위의 머리카락 레이어를 뺐으므로).
+      if (backWide[i] && fringeFb[i] && body[i]) {
+        for (let c = 0; c < 3; c += 1) out.data[i * 4 + c] = data[i * 4 + c];
+        continue;
+      }
+      if (!(backMask[i] && face[i]) && !(backWide[i] && hairAll[i])) continue;
+      // 턱선에 닿아 있던 두 화소는 살색이 섞여 있다. 그대로 두면 턱이 비켜날 때 옛 턱선이 밝은 줄로 남는다.
+      // 그늘 속에 박힌 밝은 화소(턱선의 반사광이 번진 점)도 그늘 색으로 덮는다.
+      // (옷의 가장자리에 있는 밝은 화소는 윤곽선의 흐린 가장자리이므로 그대로 둔다.)
+      const own = hairAll[i] && !nearFace2[i] && (lumAt(i) < 150 || !nearFace6[i]);
+      for (let c = 0; c < 3; c += 1) out.data[i * 4 + c] = own ? data[i * 4 + c] : tone[c];
+      out.data[i * 4 + 3] = 255;
+    }
+    // 목의 윤곽선을 턱 밑으로 이어 그린다(턱이 들리면 보인다). 굵기와 색이 이어지도록 바로 아래 윤곽선의 화소를 그대로 올려 쓴다.
+    for (const [fx, y0, y1, sy] of [[489, 198, 212, 213], [490, 198, 212, 214], [491, 198, 212, 214], [527, 192, 209, 212], [528, 192, 209, 212], [529, 192, 209, 212]]) {
+      const src = (sy - CROP.y) * W + fx - CROP.x;
+      for (let fy = y0; fy < y1; fy += 1) {
+        const i = (fy - CROP.y) * W + fx - CROP.x;
+        if (!face[i] && !hairAll[i]) continue;
+        for (let c = 0; c < 3; c += 1) out.data[i * 4 + c] = data[src * 4 + c];
+        out.data[i * 4 + 3] = 255;
+      }
+    }
+    return out;
+  };
+  // 머리카락 레이어에서는 그 자리를 뺀다. 가장자리는 흐리게 닫아서, 바깥의 머리카락이 움직일 때 경계가 선으로 보이지 않게 한다.
+  const dropBack = (out, soft) => {
+    for (let i = 0; i < N; i += 1) {
+      if (soft) out.data[i * 4 + 3] = Math.round(out.data[i * 4 + 3] * (1 - ramp(0.2, 0.9, backSoftM[i])));
+      else if (backDrop[i]) out.data[i * 4 + 3] = 0;
+    }
+    return out;
+  };
+  const dropBackFace = (out) => {
+    // 자리보다 넓게 지운다. 머리카락 레이어가 흐려지는 경계 밑에 살색이 남아 있으면 밝은 줄로 비친다.
+    for (let i = 0; i < N; i += 1) if ((backWide[i] || backDrop[i]) && !face[i]) out.data[i * 4 + 3] = 0;
+    // 턱선 바깥에 따로 떨어진 밝은 점도 지운다(머리카락에 가려 있던 것이 드러난다).
+    for (let y = 1; y < H - 1; y += 1) for (let x = 1; x < W - 1; x += 1) {
+      const i = y * W + x;
+      if (!backWide[i] || !face[i] || lumAt(i) < 150) continue;
+      let n = 0;
+      for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) if ((dx || dy) && face[i + dy * W + dx] && lumAt(i + dy * W + dx) >= 150) n += 1;
+      if (n <= 2) out.data[i * 4 + 3] = 0;
+    }
+    return out;
+  };
   const layers = {
     // 가려진 자리는 밝은 색(살, 옷)으로만 메운다. 윤곽선이나 리본의 짙은 색이 번지면 고개를 돌릴 때 턱 밑에 얼룩이 보인다.
-    body: fixNeckRim(shadeFrill(layer(upper(and(and(body, not(neckRim)), not(fringeFb)), frillLine), upper(and(hairAll, torsoWide), and(face, dilate(body, 18)), orn), 18, { extra: upper(neckRim, and(fringeFb, body)), seed: (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b > 150 }))),
+    body: backToBody(fixNeckRim(shadeFrill(layer(upper(and(and(body, not(neckRim)), not(fringeFb)), frillLine), upper(and(hairAll, torsoWide), and(face, dilate(body, 18)), orn), 18, { extra: upper(neckRim, and(fringeFb, body)), seed: (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b > 150 })))),
     // 얼굴 뒤에 깔리는 머리카락에서는 섞인 화소를 머리카락의 색으로 메운다(얼굴이 비켜날 때 밝은 점선이 보이지 않게).
-    under: dropFrillRim(clearNearNeck(layer(and(hairAll, not(fringeHair)), upper(face, fringeBySkin), 8))),
+    under: dropBack(dropFrillRim(clearNearNeck(layer(and(hairAll, not(fringeHair)), upper(face, fringeBySkin), 8))), false),
     // 앞머리 밑의 얼굴은 살색으로만 메운다(속눈썹이나 윤곽선의 어두운 색이 번지지 않게).
-    face: clearFaceByNeck(underBrow(paintHairSide(layer(and(skin, not(fringeFb)), upper(hairAll, orn), 12, { extra: upper(eyeOnly, and(fringeFb, skin)), seed: (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b > 196 && b - g < 16, smooth: 260 })), skin)),
+    face: dropBackFace(clearFaceByNeck(underBrow(paintHairSide(layer(and(skin, not(fringeFb)), upper(hairAll, orn), 12, { extra: upper(eyeOnly, and(fringeFb, skin)), seed: (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b > 196 && b - g < 16, smooth: 260 })), skin))),
     eyeL: layer(eyeOnly.map((v, i) => (v && i % W < HEAD.mid[0] ? 1 : 0)), new Uint8Array(N), 0),
     eyeR: layer(eyeOnly.map((v, i) => (v && i % W >= HEAD.mid[0] ? 1 : 0)), new Uint8Array(N), 0),
     shutL: closedEye(HEAD.eyeL, 1),
     shutR: closedEye(HEAD.eyeR, -1),
     // 머리카락은 머리 장식과 리본 밑으로 조금 이어 그린다(흔들릴 때 단면이 보이지 않게).
-    hair: applyMatte(dropFrillRim(underBrow(soften(extendUnder(layer(hairAll, upper(orn, bow), 10, { extra: hairEdge }), hairAll, upper(orn, bow), 10), hairAll), hairAll))),
+    hair: dropBack(applyMatte(dropFrillRim(underBrow(soften(extendUnder(layer(hairAll, upper(orn, bow), 10, { extra: hairEdge }), hairAll, upper(orn, bow), 10), hairAll), hairAll))), true),
     browL,
     browR,
     bow: matteBow(layer(bow, new Uint8Array(N), 0)),
