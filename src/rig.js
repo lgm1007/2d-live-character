@@ -40,6 +40,14 @@ const SKULL = { c: [MID[0] - EY[0] * 42 * S, MID[1] - EY[1] * 42 * S], a: 125 * 
 
 export const HEAD = { eyeL: EYE_L, eyeR: EYE_R, mid: MID, mouth: MOUTH, neck: NECK, tilt: TILT, ex: EX, ey: EY };
 
+// 가슴의 리본 양옆으로 내려와 리본 뒤로 들어가는 머리카락 가닥의 자리. 옷 위에 얹힌 가닥이라 몸과 함께 움직이게 한다.
+// 따로 흔들리면 리본에 가려 있던 가닥의 잘린 끝이 리본 옆으로 드러난다.
+// 가운데에서 rx, ry 안쪽은 완전히 몸을 따르고, 그 1.9배 거리까지 차츰 풀린다.
+const REST = [
+  { c: [246, 268], rx: 20, ry: 22 },
+  { c: [362, 268], rx: 20, ry: 22 },
+];
+
 // 얼굴 둘레. 얼굴과 목 바로 옆의 머리카락은 따로 흔들리지 않고 머리와 한 덩어리로 움직인다.
 // 여기서 흔들리면 머리카락이 얼굴의 윤곽선에서 벌어졌다 겹쳤다 해서 턱과 뺨에 선의 자국이 생긴다.
 // 가운데에서 rx, ry 안쪽은 흔들리지 않고, 그 1.5배 거리까지 차츰 풀린다.
@@ -85,6 +93,11 @@ export function prepare(kind, x, y, out, o) {
     sway = Math.min(1.5, Math.max(0, (y - 100) / 300) ** 1.3);
     sway *= smooth(1, 1.5, Math.hypot((x - FACE_AREA.c[0]) / FACE_AREA.rx, (y - FACE_AREA.c[1]) / FACE_AREA.ry));
     k = 1.12;
+    for (const r of REST) {
+      const free = smooth(1, 1.9, Math.hypot((x - r.c[0]) / r.rx, (y - r.c[1]) / r.ry));
+      head *= free;
+      sway *= free;
+    }
   } else if (kind === 'orn') {
     sway = Math.max(0, (y - 90) / 86) ** 1.3 * 0.42;
     k = 1.12;
@@ -126,7 +139,9 @@ function eye(px, py, c, open, arc, tilt, gx, gy, wide) {
   const down = Math.min(span, Math.max(0, span * (1 - open) + tilt * (u0 / 38) * 5));
   if (down > 0) {
     let moved = 0;
-    if (v0 <= LID.top + LID.lash) moved = down;
+    // 속눈썹의 윗선은 조금만 내려오고 아랫선이 다 내려온다(속눈썹이 두꺼워진다). 윗선까지 통째로 내려오면
+    // 그 위에 있던 머리카락과의 사이가 벌어져서, 머리카락의 잘린 가장자리가 톱니처럼 드러난다.
+    if (v0 <= LID.top + LID.lash) moved = down * (0.3 + 0.7 * smooth(LID.top - 1, LID.top + LID.lash, v0));
     else if (v0 <= LID.bottom) moved = (down * (LID.bottom - v0)) / span;
     // 눈웃음: 감긴 선의 가운데가 위로 솟는다.
     const lift = arc * (down / span) * 7 * Math.max(0, 1 - (u0 / 36) ** 2);

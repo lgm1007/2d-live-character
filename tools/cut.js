@@ -293,6 +293,19 @@ export function cut(image, lid) {
     // 쌍꺼풀 자리에서는 살색(밝기 232 안팎)보다 짙은 선만 고른다.
     if (lashMask[i] || (creaseMask[i] && !hair[i] && lum < 222)) core[i] = 1;
   }
+  // 속눈썹에 이어진 아주 짙은 화소는 눈 자리 안에서 끝까지 따라가 눈에 넣는다. 속눈썹과 머리카락은 색이 같아서
+  // 속눈썹의 윗부분이 군데군데 머리카락으로 읽히는데, 그대로 두면 눈꺼풀이 내려올 때 그 조각만 제자리에 남아 윗선이 톱니처럼 보인다.
+  {
+    const list = [];
+    for (let i = 0; i < N; i += 1) if (core[i]) list.push(i);
+    while (list.length) {
+      const i = list.pop();
+      for (const j of [i - 1, i + 1, i - W, i + W]) {
+        if (j < 0 || j >= N || core[j] || !eyes[j] || !A[j]) continue;
+        if (0.299 * data[j * 4] + 0.587 * data[j * 4 + 1] + 0.114 * data[j * 4 + 2] < 72) { core[j] = 1; list.push(j); }
+      }
+    }
+  }
   // 속눈썹은 머리카락과 색이 같아서 그 가장자리가 머리카락으로 읽힌다. 큰 머리카락 덩어리와 떨어진 조각은 버린다.
   hair = components(and(hair, not(core)), 150);
   // 눈 바로 둘레에서는 한두 화소 굵기의 머리카락 조각도 버린다(속눈썹의 흐린 가장자리가 점처럼 남지 않게).
@@ -860,6 +873,14 @@ export function cut(image, lid) {
     }
     return out;
   };
+  // 리본의 가장자리에 섞여 들어온 밝은 화소(윤곽선이 흰 옷에 번진 자리)는 리본 레이어에서 뺀다. 같은 화소가 몸 레이어에도 있어서
+  // 가만히 있을 때는 달라지지 않는다. 리본은 머리카락보다 앞에 그려지므로, 밝은 화소가 남아 있으면 머리카락이 그 뒤를 지날 때
+  // 리본 둘레에 흰 점선으로 뜬다.
+  const bowFringe = and(and(bow, dilate(not(bow), 3)), not(dilate(brooch, 3))).map((v, i) => (v && lumAt(i) >= 150 ? 1 : 0));
+  const matteBow = (out) => {
+    for (let i = 0; i < N; i += 1) if (bowFringe[i]) out.data[i * 4 + 3] = 0;
+    return out;
+  };
   const layers = {
     // 가려진 자리는 밝은 색(살, 옷)으로만 메운다. 윤곽선이나 리본의 짙은 색이 번지면 고개를 돌릴 때 턱 밑에 얼룩이 보인다.
     body: fixNeckRim(shadeFrill(layer(upper(and(and(body, not(neckRim)), not(fringeFb)), frillLine), upper(and(hairAll, torsoWide), and(face, dilate(body, 18)), orn), 18, { extra: upper(neckRim, and(fringeFb, body)), seed: (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b > 150 }))),
@@ -875,7 +896,7 @@ export function cut(image, lid) {
     hair: applyMatte(dropFrillRim(underBrow(soften(extendUnder(layer(hairAll, upper(orn, bow), 10, { extra: hairEdge }), hairAll, upper(orn, bow), 10), hairAll), hairAll))),
     browL,
     browR,
-    bow: layer(bow, new Uint8Array(N), 0),
+    bow: matteBow(layer(bow, new Uint8Array(N), 0)),
     orn: layer(orn, new Uint8Array(N), 0),
   };
 
