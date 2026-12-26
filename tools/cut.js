@@ -133,7 +133,7 @@ export const POLY = {
   // 머리카락에 두면 고개를 움직일 때 그 선이 머리카락을 따라 목 위로 올라와 살색이 지워진 것처럼 보인다.
   // (옛 설명) 목의 가장자리는 분홍빛이라 머리카락으로 읽히는데, 목에 붙어 있어야 한다.
   neck: [
-    [[488.6, 211.6], [505, 211.6], [505, 203], [529.9, 203], [529.9, 221], [488.6, 221]],
+    [[488.6, 211.6], [527.5, 211.6], [527.5, 209], [529.9, 209], [529.9, 221], [488.6, 221]],
     // 깃 끝의 윤곽선
     [[489, 221], [497, 221], [497, 238], [489, 238]],
     [[526, 221], [534.5, 221], [534.5, 236], [526, 236]],
@@ -481,7 +481,9 @@ export function cut(image, lid) {
   const clearFaceByNeck = (out) => {
     const nearNeck = dilate(body, 20);
     // 살과 맞닿은 섞인 화소의 자리는 남긴다. 그 위의 머리카락이 반투명해서 밑의 살색이 비쳐야 원화와 같아진다.
-    for (let i = 0; i < N; i += 1) if (nearNeck[i] && hairAll[i] && !fringeBySkin[i]) out.data[i * 4 + 3] = 0;
+    // 목 바로 옆에서는 그 자리도 지운다. 남기면 고개를 돌릴 때 목의 윤곽선 바깥에 밝은 점으로 따라 나온다.
+    const byNeck = dilate(neckSide, 8);
+    for (let i = 0; i < N; i += 1) if (nearNeck[i] && hairAll[i] && (!fringeBySkin[i] || byNeck[i])) out.data[i * 4 + 3] = 0;
     return out;
   };
   // 눈썹 밑에 깔리는 레이어의 그 자리를 짐작한 색으로 바꾼다.
@@ -798,6 +800,8 @@ export function cut(image, lid) {
     }
     backSoft = next;
   }
+  const nearNeckSide = dilate(neckSide, 3);
+  const wideNeckSide = dilate(neckSide, 14);
   const shadeFrill = (out) => {
     const shade = [104, 74, 88];
     for (let i = 0; i < N; i += 1) {
@@ -805,8 +809,11 @@ export function cut(image, lid) {
       // 몸에 바로 붙은 자리는 꽉 채운다(틈으로 배경이 비치지 않게). 바깥쪽 가장자리만 흐리게 한다.
       const back = backZone[i] ? Math.max(ramp(0.25, 0.75, backSoft[i]), torsoWide[i] ? 1 : 0) : 0;
       // 옷에서 번진 색(밑에 깔린 옷)과 뒤 머리카락의 색을 섞는다.
-      const cloth = out.data[i * 4 + 3] > 0 ? ramp(0.15, 0.6, torsoSoft[i]) * 0.8 : 0;
-      for (let c = 0; c < 3; c += 1) out.data[i * 4 + c] = out.data[i * 4 + c] * cloth + shade[c] * (1 - cloth);
+      // 목 옆에서는 섞지 않는다. 살색이 번진 화소가 목의 윤곽선 바깥에 밝은 점으로 남는다.
+      const cloth = out.data[i * 4 + 3] > 0 && !nearNeckSide[i] ? ramp(0.15, 0.6, torsoSoft[i]) * 0.8 : 0;
+      // 목 옆의 머리카락은 턱 밑의 그늘이라 더 짙고 보랏빛이 돈다. 같은 색으로 채워야 고개를 돌릴 때 네모난 조각으로 보이지 않는다.
+      const tone = wideNeckSide[i] ? [92, 77, 91] : shade;
+      for (let c = 0; c < 3; c += 1) out.data[i * 4 + c] = out.data[i * 4 + c] * cloth + tone[c] * (1 - cloth);
       out.data[i * 4 + 3] = Math.round(Math.max(cloth, back) * 255);
     }
     return out;
