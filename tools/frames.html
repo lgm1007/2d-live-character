@@ -16,9 +16,11 @@
       // 모션 하나를 같은 간격의 프레임 n 장으로 펼친다. 움직이는 도중에만 보이는 어긋남을 찾을 때 쓴다.
       // ?motion=shake&n=8&w=400&h=500&cols=4          모션
       // ?look=1&n=8                                   시선을 한 바퀴 돌린다(왼쪽, 위, 오른쪽, 아래)
+      // &at=0.25,0.5  같은 간격 대신 이 시점(전체 길이에 대한 비율)의 프레임만 찍는다.
       // &crop=x,y,w,h  프레임에서 이 자리만(프레임의 화소) 잘라 보여 준다. &face=sad 표정. &hide=hair,under 그 레이어를 빼고 그린다.
       const p = new URLSearchParams(location.search);
-      const n = Number(p.get('n') ?? 8), w = Number(p.get('w') ?? 400), h = Number(p.get('h') ?? 500);
+      const at = p.get('at')?.split(',').map(Number);
+      const n = at ? at.length : Number(p.get('n') ?? 8), w = Number(p.get('w') ?? 400), h = Number(p.get('h') ?? 500);
       const cols = Number(p.get('cols') ?? Math.min(n, 4));
       const crop = p.get('crop')?.split(',').map(Number) ?? [0, 0, w, h];
       const strip = document.getElementById('strip');
@@ -44,7 +46,7 @@
           const STEP = 1 / 60;
           let t = 0;
           for (let k = 0; k < n; k += 1) {
-            const until = (total * (k + 0.5)) / n;
+            const until = at ? total * at[k] : (total * (k + 0.5)) / n;
             while (t < until) {
               if (!m) {
                 // 시선: 한 바퀴. 포인터를 빠르게 옮길 때의 머리카락 흔들림도 함께 본다.

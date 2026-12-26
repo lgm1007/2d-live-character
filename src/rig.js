@@ -146,7 +146,9 @@ function eye(px, py, c, open, arc, tilt, gx, gy, wide) {
     // 두꺼워지는 양에는 상한을 둔다. 눈을 거의 감았을 때까지 늘리면 속눈썹이 눈을 다 덮는 검은 덩어리가 된다.
     // 속눈썹은 눈의 양 끝으로 갈수록 아래로 휜다. 윗선의 자리를 그 모양대로 잡아야, 눈꼬리 쪽에서 속눈썹 위의 살색까지 함께 늘어나지 않는다.
     const top = LID.top + Math.min(14, 12 * (u0 / 38) ** 2);
-    if (v0 <= top + LID.lash) moved = down - Math.min(down * 0.85, 7) * (1 - smooth(top - 1, top + LID.lash, v0));
+    // 두꺼워지는 것은 눈꺼풀이 기운 표정(슬픔, 화남)에서만 다 쓴다. 깜빡일 때까지 두꺼워지면 감기는 도중의 눈이 검게 뭉쳐 보인다.
+    const thick = 0.25 + 0.75 * Math.min(1, Math.abs(tilt) / 0.8);
+    if (v0 <= top + LID.lash) moved = down - Math.min(down * 0.85, 7) * thick * (1 - smooth(top - 1, top + LID.lash, v0));
     else if (v0 <= LID.bottom) moved = (down * (LID.bottom - v0)) / (LID.bottom - top - LID.lash);
     // 눈웃음: 감긴 선의 가운데가 위로 솟는다.
     const lift = arc * (down / span) * 7 * Math.max(0, 1 - (u0 / 36) ** 2);
@@ -191,12 +193,12 @@ function brow(px, py, c, lift, tilt) {
 
 // 레이어의 불투명도. 눈을 감으면 뜬 눈이 눌리면서 사라지고 감은 눈 그림이 나타난다.
 export function opacity(kind, p) {
-  // 바뀌는 구간은 좁게 잡는다. 넓으면 두 그림이 함께 옅게 보이는 화면이 길어져 눈이 회색으로 흐려진다.
+  // 바뀌는 구간은 한 프레임에 지나가도록 아주 좁게 잡는다. 넓으면 두 그림이 함께 옅게 보여서 눈이 회색으로 흐려진다.
   // 눈이 절반쯤 감겼을 때 바꾼다. 더 늦게 바꾸면 눈동자가 납작하게 눌린 모습이 한두 프레임 보인다.
-  if (kind === 'eyeL') return smooth(0.34, 0.46, p.eyeL);
-  if (kind === 'eyeR') return smooth(0.34, 0.46, p.eyeR);
-  if (kind === 'shutL') return 1 - smooth(0.34, 0.46, p.eyeL);
-  if (kind === 'shutR') return 1 - smooth(0.34, 0.46, p.eyeR);
+  if (kind === 'eyeL') return smooth(0.4, 0.42, p.eyeL);
+  if (kind === 'eyeR') return smooth(0.4, 0.42, p.eyeR);
+  if (kind === 'shutL') return 1 - smooth(0.4, 0.42, p.eyeL);
+  if (kind === 'shutR') return 1 - smooth(0.4, 0.42, p.eyeR);
   return 1;
 }
 
@@ -233,7 +235,7 @@ export function deform(kind, rest, stat, out, p) {
       const u = ((x - shut[0]) * EX[0] + (y - shut[1]) * EX[1]) / S;
       const bend = (2.2 - 4.4 * p.arc) * Math.max(0, 1 - (u / 40) ** 2) * S;
       // 눈이 조금 떠 있을 때는 그만큼 위로 올려서, 바뀌는 동안 뜬 눈의 속눈썹과 같은 자리에 있게 한다.
-      const rise = (LID.bottom - LID.top - LID.lash - LID.rise) * S * Math.min(0.46, kind === 'shutL' ? p.eyeL : p.eyeR);
+      const rise = (LID.bottom - LID.top - LID.lash - LID.rise) * S * Math.min(0.44, kind === 'shutL' ? p.eyeL : p.eyeR);
       x += EY[0] * (bend - rise);
       y += EY[1] * (bend - rise);
     }

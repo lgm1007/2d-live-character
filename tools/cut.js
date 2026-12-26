@@ -744,7 +744,7 @@ export function cut(image, lid) {
   // 살색으로 두면 눈을 감았을 때 머리카락의 가장자리가 뜯긴 것처럼 보인다.
   const hairSide = and(sidePoly, eyeOnly);
   const sideZone = and(dilate(hairSide, 3), eyeOnly);
-  const sideFill = layer(hairAll, sideZone, 40, { seed: (r, g, b) => { const l = 0.299 * r + 0.587 * g + 0.114 * b; return l > 96 && l < 150; }, smooth: 30 });
+  const sideFill = layer(hairAll, sideZone, 40, { seed: (r, g, b) => { const l = 0.299 * r + 0.587 * g + 0.114 * b; return l > 70 && l < 122; }, smooth: 30 });
   const paintHairSide = (out) => {
     let m = Float32Array.from(hairSide);
     for (let pass = 0; pass < 2; pass += 1) {
@@ -763,7 +763,7 @@ export function cut(image, lid) {
       // 자리 안은 머리카락 색으로 꽉 채우고, 그 둘레만 흐리게 섞는다.
       const w = hairSide[i] ? 1 : Math.min(1, m[i] * 1.6);
       // 번지게 한 색은 둘레의 머리카락보다 조금 밝게 나온다. 눈을 감았을 때 그 자리만 밝은 띠로 보이지 않게 조금 낮춘다.
-      for (let c = 0; c < 3; c += 1) out.data[i * 4 + c] = out.data[i * 4 + c] * (1 - w) + sideFill.data[i * 4 + c] * 0.88 * w;
+      for (let c = 0; c < 3; c += 1) out.data[i * 4 + c] = out.data[i * 4 + c] * (1 - w) + sideFill.data[i * 4 + c] * 0.94 * w;
     }
     return out;
   };
