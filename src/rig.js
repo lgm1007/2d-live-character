@@ -46,6 +46,11 @@ export const HEAD = { eyeL: EYE_L, eyeR: EYE_R, mid: MID, mouth: MOUTH, neck: NE
 const REST = [
   { c: [246, 268], rx: 20, ry: 22 },
   { c: [362, 268], rx: 20, ry: 22 },
+  // 목 바로 양옆(턱 밑의 그늘진 머리카락). 목 뒤에 붙어 있는 머리카락이라 목과 함께 움직인다.
+  // 고개를 따라가면 고개를 돌릴 때 한쪽은 목에서 벌어져 틈이 보이고 다른 쪽은 목을 덮는다.
+  // 턱선에 닿는 위쪽은 고개를 따라가게 남겨 둔다(거기까지 붙잡으면 턱이 움직일 때 머리카락의 가장자리가 드러난다).
+  { c: [272, 234], rx: 11, ry: 10 },
+  { c: [331, 230], rx: 10, ry: 12 },
 ];
 
 // 얼굴 둘레. 얼굴과 목 바로 옆의 머리카락은 따로 흔들리지 않고 머리와 한 덩어리로 움직인다.
@@ -78,11 +83,13 @@ export function prepare(kind, x, y, out, o) {
   const depth = Math.sqrt(Math.max(0, 1 - u * u - v * v));
   // 턱 아래로 내려갈수록 머리를 덜 따라간다.
   const below = (x - NECK[0]) * EY[0] + (y - NECK[1]) * EY[1];
+  // 몸(목과 어깨)이 고개를 따라가는 정도. 목 위쪽만 조금 따라간다.
+  const bodyHead = 0.32 * (1 - smooth(-12 * S, 30 * S, below)) * (1 - smooth(34 * S, 60 * S, Math.abs((x - NECK[0]) * EX[0] + (y - NECK[1]) * EX[1])));
   let head = 1;
   let sway = 0;
   let k = 1;
   if (kind === 'body' || kind === 'bow') {
-    head = 0.32 * (1 - smooth(-12 * S, 30 * S, below)) * (1 - smooth(34 * S, 60 * S, Math.abs((x - NECK[0]) * EX[0] + (y - NECK[1]) * EX[1])));
+    head = bodyHead;
     k = 0;
   } else if (kind === 'hair' || kind === 'under') {
     head = 1 - 0.86 * smooth(-10 * S, 170 * S, below);
@@ -95,7 +102,7 @@ export function prepare(kind, x, y, out, o) {
     k = 1.12;
     for (const r of REST) {
       const free = smooth(1, 1.9, Math.hypot((x - r.c[0]) / r.rx, (y - r.c[1]) / r.ry));
-      head *= free;
+      head = head * free + bodyHead * (1 - free);
       sway *= free;
     }
   } else if (kind === 'orn') {
