@@ -803,7 +803,7 @@ export function cut(image, lid) {
   // 밑의 레이어는 안쪽의 밝은 색으로 메운다. 겹치면 원화와 거의 같고, 어긋나도 자국이 남지 않는다.
   const fb = upper(skin, and(body, not(bow)));
   // 턱 밑의 자리(POLY.back)에서도 풀지 않는다. 거기서는 머리카락을 몸 레이어로 옮기므로 턱선이 얼굴에 온전히 있어야 한다.
-  const keepOut = upper(dilate(eyeOnly, 4), browZone, frillNear, dilate(bow, 3), neckSide, and(dilate(polyMask(POLY.back ?? []), 8), dilate(face, 4)));
+  const keepOut = upper(dilate(eyeOnly, FIX.matteEyeGap ?? 4), browZone, frillNear, dilate(bow, 3), neckSide, and(dilate(polyMask(POLY.back ?? []), 8), dilate(face, 4)));
   const fbNear1 = dilate(fb, 1);
   const hairBand = and(and(hairAll, dilate(fb, 2)), not(keepOut));
   const fbBand = and(and(fb, dilate(hairAll, 1)), not(keepOut));
@@ -919,6 +919,20 @@ export function cut(image, lid) {
         // 윤곽선은 바로 아래의 선을, 살색은 턱선에 걸리지 않게 더 아래의 목을 베낀다.
         const src = ((inLine ? side.src : side.fill) - CROP.y) * W + fx - CROP.x;
         for (let c = 0; c < 3; c += 1) out.data[i * 4 + c] = inLine || inSkin ? data[src * 4 + c] : tone[c];
+        out.data[i * 4 + 3] = 255;
+      }
+    }
+    // 머리카락과 턱에 가려진 목을 위로 이어 그린다(FIX.neckExtend). 목의 윤곽선이 머리카락 밑에서 끊겨 있으면
+    // 고개를 움직일 때 끊긴 자리의 가장자리가 흰 톱니로 드러난다.
+    for (const side of FIX.neckExtend ?? []) {
+      for (let fy = side.y0; fy < side.y1; fy += 1) for (let fx = side.x0; fx < side.x1; fx += 1) {
+        const i = (fy - CROP.y) * W + fx - CROP.x;
+        const inLine = fx >= side.line[0] && fx <= side.line[1];
+        const inSkin = side.skin > 0 ? fx > side.line[1] : fx < side.line[0];
+        if (!inLine && !inSkin) { if (!body[i] || fy < side.clearTo) out.data[i * 4 + 3] = 0; continue; }
+        if (body[i] && fy >= side.keepFrom) continue;
+        const src = (side.src - CROP.y) * W + fx - CROP.x;
+        for (let c = 0; c < 3; c += 1) out.data[i * 4 + c] = data[src * 4 + c];
         out.data[i * 4 + 3] = 255;
       }
     }
