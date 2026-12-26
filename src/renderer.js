@@ -12,13 +12,31 @@ void main() {
   gl_Position = vec4(aPos * uView.xy + uView.zw, 0.0, 1.0);
 }`;
 
+// 그림을 크게 키워 그릴 때는 선이 흐려진다. 둘레 네 곳의 색과 견주어 차이를 조금 키워서 선을 또렷하게 한다(uSharp.z 가 세기).
 const FRAG = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 uniform sampler2D uTex;
 uniform float uAlpha;
+uniform vec3 uSharp; // 텍스처 화소 하나의 크기(x, y)와 또렷하게 하는 세기
 varying vec2 vUV;
 void main() {
-  gl_FragColor = texture2D(uTex, vUV) * uAlpha;
+  vec4 c = texture2D(uTex, vUV);
+  if (uSharp.z > 0.0) {
+    vec2 d = uSharp.xy * 0.8;
+    vec4 a = texture2D(uTex, vUV + vec2(d.x, 0.0));
+    vec4 b = texture2D(uTex, vUV - vec2(d.x, 0.0));
+    vec4 e = texture2D(uTex, vUV + vec2(0.0, d.y));
+    vec4 f = texture2D(uTex, vUV - vec2(0.0, d.y));
+    // 레이어의 가장자리(반투명한 곳)에서는 하지 않는다. 거기서 하면 밑의 레이어와의 경계에 밝은 줄이 생긴다.
+    float solid = step(0.995, min(c.a, min(min(a.a, b.a), min(e.a, f.a))));
+    c.rgb = clamp(c.rgb + (c.rgb - (a.rgb + b.rgb + e.rgb + f.rgb) * 0.25) * uSharp.z * solid, 0.0, 1.0);
+    c.rgb = min(c.rgb, vec3(c.a));
+  }
+  gl_FragColor = c * uAlpha;
 }`;
 
 // 레이어 그림이 여러 장이라 연결이 한 번 끊기면 화면이 통째로 비게 된다. 실패하면 조금 쉬었다가 두 번까지 다시 받는다.
@@ -34,7 +52,8 @@ function loadImage(url, left = 2) {
   });
 }
 
-// 그림이 있는 칸만 골라 격자를 만든다.
+// 그림이 있는 칸만 골라 격자를 만든다. 레이어 그림은 전신 크기지만 대부분 비어 있으므로,
+// 그림이 있는 자리(box)만 잘라 텍스처로 올린다.
 function buildGrid(image, step) {
   const c = document.createElement('canvas');
   c.width = ART.w;
@@ -45,6 +64,7 @@ function buildGrid(image, step) {
   const nx = Math.ceil(ART.w / step);
   const ny = Math.ceil(ART.h / step);
   const used = new Uint8Array(nx * ny);
+  const box = { x0: ART.w, y0: ART.h, x1: 0, y1: 0 };
   for (let j = 0; j < ny; j += 1) {
     for (let i = 0; i < nx; i += 1) {
       const x0 = Math.max(0, i * step - 1);
@@ -61,6 +81,12 @@ function buildGrid(image, step) {
         }
       }
       used[j * nx + i] = hit ? 1 : 0;
+      if (hit) {
+        box.x0 = Math.min(box.x0, i * step);
+        box.y0 = Math.min(box.y0, j * step);
+        box.x1 = Math.max(box.x1, Math.min(ART.w, (i + 1) * step));
+        box.y1 = Math.max(box.y1, Math.min(ART.h, (j + 1) * step));
+      }
     }
   }
   const index = new Int32Array((nx + 1) * (ny + 1)).fill(-1);
@@ -84,7 +110,12 @@ function buildGrid(image, step) {
       tris.push(a, b, d, b, e, d);
     }
   }
-  return { rest: new Float32Array(rest), tris: new Uint16Array(tris) };
+  if (box.x1 <= box.x0) Object.assign(box, { x0: 0, y0: 0, x1: 1, y1: 1 });
+  const part = document.createElement('canvas');
+  part.width = box.x1 - box.x0;
+  part.height = box.y1 - box.y0;
+  part.getContext('2d').drawImage(image, -box.x0, -box.y0);
+  return { rest: new Float32Array(rest), tris: new Uint16Array(tris), box, part };
 }
 
 export class Renderer {
@@ -140,13 +171,14 @@ export class Renderer {
     this.prog = prog;
     this.uView = gl.getUniformLocation(prog, 'uView');
     this.uAlpha = gl.getUniformLocation(prog, 'uAlpha');
+    this.uSharp = gl.getUniformLocation(prog, 'uSharp');
     gl.useProgram(prog);
     gl.uniform1i(gl.getUniformLocation(prog, 'uTex'), 0);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     this.layers = this.grids.map((grid, i) => {
       const tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.images[i]);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, grid.part);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -157,8 +189,8 @@ export class Renderer {
       } else gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       const uv = new Float32Array(grid.rest.length);
       for (let k = 0; k < uv.length; k += 2) {
-        uv[k] = grid.rest[k] / ART.w;
-        uv[k + 1] = grid.rest[k + 1] / ART.h;
+        uv[k] = (grid.rest[k] - grid.box.x0) / grid.part.width;
+        uv[k + 1] = (grid.rest[k + 1] - grid.box.y0) / grid.part.height;
       }
       const posBuf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
@@ -169,7 +201,7 @@ export class Renderer {
       const idxBuf = gl.createBuffer();
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, grid.tris, gl.STATIC_DRAW);
-      return { tex, posBuf, uvBuf, idxBuf, count: grid.tris.length };
+      return { tex, posBuf, uvBuf, idxBuf, count: grid.tris.length, texel: [1 / grid.part.width, 1 / grid.part.height] };
     });
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -209,6 +241,9 @@ export class Renderer {
     const sx = (2 * view.scale) / view.width;
     const sy = (-2 * view.scale) / view.height;
     gl.uniform4f(this.uView, sx, sy, (2 * view.x) / view.width - 1, 1 - (2 * view.y) / view.height);
+    // 그림의 화소 하나가 화면의 화소 몇 개로 그려지는가. 1.3배를 넘어 키울 때부터 또렷하게 하고 0.6 에서 멈춘다.
+    const zoom = (view.scale * this.canvas.width) / view.width;
+    const sharp = this.sharp === false ? 0 : Math.min(0.6, Math.max(0, (zoom - 1.3) * 0.4));
     gl.activeTexture(gl.TEXTURE0);
     gl.enableVertexAttribArray(0);
     gl.enableVertexAttribArray(1);
@@ -218,6 +253,7 @@ export class Renderer {
       const alpha = opacity(grid.name, params);
       if (alpha < 0.004 || this.hidden?.has(grid.name)) continue;
       gl.uniform1f(this.uAlpha, alpha);
+      gl.uniform3f(this.uSharp, layer.texel[0], layer.texel[1], sharp);
       deform(grid.name, grid.rest, grid.stat, grid.pos, params);
       gl.bindTexture(gl.TEXTURE_2D, layer.tex);
       gl.bindBuffer(gl.ARRAY_BUFFER, layer.posBuf);

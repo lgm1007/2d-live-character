@@ -14,11 +14,11 @@ const IDLE_LOOK = 3600; // 포인터가 이만큼 멈춰 있으면(밀리초) �
 // 화면에 담는 범위(원화의 화소): 위·아래, 가로 가운데, 좌우 너비의 절반. anchor 가 bottom 이면 그림의 아래를 틀의 아래에 붙인다.
 // 화면에는 언제나 상반신(bust)이 나온다. 나머지 둘은 tools/ 의 확인 도구가 ?zoom= 으로만 쓴다.
 const FRAMES = {
-  bust: { top: 0, bottom: 500, cx: 216, half: 200, anchor: 'bottom' },
-  // 얼굴만 크게(표정을 시트와 대조할 때)
-  face: { top: 96, bottom: 392, cx: 212, half: 150, anchor: 'center' },
-  // 원화 전체를 그대로(440×524 틀에서 화소가 일대일로 맞는다. 원화와 대조할 때)
-  art: { top: 0, bottom: 524, cx: 220, half: 220, anchor: 'bottom' },
+  bust: { top: -12, bottom: 325, cx: 296, half: 134, anchor: 'bottom' },
+  // 얼굴만 크게(표정을 확인할 때)
+  face: { top: 75, bottom: 256, cx: 292, half: 92, anchor: 'center' },
+  // 전신 원화 전체(608×1536 틀에서 화소가 일대일로 맞는다. 원화와 대조할 때)
+  art: { top: 0, bottom: 1536, cx: 304, half: 304, anchor: 'bottom' },
 };
 
 const stage = document.getElementById('stage');
@@ -34,6 +34,8 @@ const fixedLevel = params.has('q') ? Math.min(DPR.length - 1, Math.max(0, Math.r
 const renderer = new Renderer(canvas);
 // 확인용: ?hide=hair,under 처럼 주면 그 레이어를 그리지 않는다(어긋남이 어느 레이어에서 나오는지 가릴 때).
 if (params.get('hide')) renderer.hidden = new Set(params.get('hide').split(','));
+// 확인용: ?sharp=0 이면 키워 그릴 때 선을 또렷하게 하는 처리를 끈다.
+if (params.get('sharp') === '0') renderer.sharp = false;
 const character = new Character();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 character.calm = reduceMotion.matches;

@@ -17,24 +17,29 @@
       // 원화 시트의 상반신 그림을 움직임 단위(몸, 얼굴, 머리카락, 머리 장식)로 나눈다.
       // 레이어마다 위 레이어에 가려진 자리를 주변 색으로 메워서, 위 레이어가 움직여도 구멍이 나지 않게 한다.
       // 사용: node tools/cut.mjs  (이 페이지를 헤드리스 크롬으로 열어 src/art/*.png 를 쓴다)
-      import { CROP, LID, cut } from './cut.js';
+      import { CROP, FULL, LID, cut, matteWhite } from './cut.js';
 
       const p = new URLSearchParams(location.search);
       const show = (p.get('show') ?? 'mask,body,under,face,eyeL,shutL,hair,orn,all,diff').split(',');
-      const img = new Image();
-      img.onload = () => {
-        const src = document.createElement('canvas');
-        src.width = CROP.w; src.height = CROP.h;
-        const s = src.getContext('2d', { willReadFrequently: true });
-        s.drawImage(img, -CROP.x, -CROP.y);
+      const load = (url) => new Promise((resolve, reject) => { const im = new Image(); im.onload = () => resolve(im); im.onerror = reject; im.src = url; });
+      Promise.all([load('../art/full-body.png'), load('../art/art-sheet.png')]).then(([img, sheet]) => {
+        // 전신 그림에서 배경을 떼고, 머리카락이 끝나는 높이까지만 레이어로 가른다. 그 아래는 몸 레이어에 그대로 붙인다.
+        const full = document.createElement('canvas');
+        full.width = FULL.w; full.height = FULL.h;
+        const fc = full.getContext('2d', { willReadFrequently: true });
+        fc.drawImage(img, -FULL.x, -FULL.y);
+        const whole = fc.getImageData(0, 0, FULL.w, FULL.h);
+        matteWhite(whole, FULL);
+        fc.putImageData(whole, 0, 0);
+        const top = fc.getImageData(CROP.x - FULL.x, CROP.y - FULL.y, CROP.w, CROP.h);
         const part = document.createElement('canvas');
         part.width = LID.w; part.height = LID.h;
         const pc = part.getContext('2d', { willReadFrequently: true });
-        pc.drawImage(img, -LID.x, -LID.y);
+        pc.drawImage(sheet, -LID.x, -LID.y);
         const lid = pc.getImageData(0, 0, LID.w, LID.h);
         // 시트의 투명도는 쓰지 않고 색만 본다.
         for (let i = 3; i < lid.data.length; i += 4) lid.data[i] = 255;
-        const out = cut(s.getImageData(0, 0, CROP.w, CROP.h), lid);
+        const out = cut(top, lid);
         const row = document.getElementById('row');
         // ?view=x,y,w,h,k 를 주면 그 자리만 k 배로 키워 보여 준다(자리는 잘라 낸 그림의 화소).
         const view = p.get('view')?.split(',').map(Number);
@@ -42,6 +47,7 @@
           const c = document.createElement('canvas');
           c.width = CROP.w; c.height = CROP.h;
           c.getContext('2d').putImageData(data, 0, 0);
+          c.dataset.name = name;
           if (show.includes(name)) {
             const f = document.createElement('figure');
             let shown = c;
@@ -62,7 +68,17 @@
           return c;
         };
         const urls = {};
-        for (const [name, data] of Object.entries(out.layers)) urls[name] = add(name, data).toDataURL('image/png');
+        for (const [name, data] of Object.entries(out.layers)) {
+          const c = add(name, data);
+          // 내보내는 그림은 전신 크기다. 몸 레이어에만 아래쪽(치마와 다리)이 있다.
+          const whole = document.createElement('canvas');
+          whole.width = FULL.w; whole.height = FULL.h;
+          const g = whole.getContext('2d');
+          if (name === 'body') g.drawImage(full, 0, 0);
+          g.clearRect(CROP.x - FULL.x, CROP.y - FULL.y, CROP.w, CROP.h);
+          g.drawImage(c, CROP.x - FULL.x, CROP.y - FULL.y);
+          urls[name] = whole.toDataURL('image/png');
+        }
         add('mask', out.debug.mask);
         add('all', out.debug.all);
         add('diff', out.debug.diff);
@@ -71,8 +87,7 @@
         window.result = { stats: out.stats };
         window.layers = urls;
         document.title = 'ready';
-      };
-      img.src = '../art/art-sheet.png';
+      });
     </script>
   </body>
 </html>

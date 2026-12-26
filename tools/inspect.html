@@ -9,7 +9,7 @@
   <body>
     <canvas id="c"></canvas>
     <script>
-      // ?img=art-sheet.png&x=&y=&w=&h=&k=2&bg=%23ffffff&mode=rgb|alpha|flat&grid=50
+      // ?img=full-body.png&x=&y=&w=&h=&k=2&bg=%23ffffff&mode=rgb|alpha|flat&grid=50
       const p = new URLSearchParams(location.search);
       const n = (k, d) => Number(p.get(k) ?? d);
       const img = new Image();
@@ -47,7 +47,7 @@
         window.result = { width: img.width, height: img.height, amin, zero, part, total: w * h };
         document.title = 'ready';
       };
-      img.src = '../art/' + (p.get('img') ?? 'art-sheet.png');
+      img.src = '../art/' + (p.get('img') ?? 'full-body.png');
     </script>
   </body>
 </html>

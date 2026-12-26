@@ -1,4 +1,4 @@
-// 원화 시트(art/art-sheet.png)에서 레이어를 잘라 src/art/*.png 로 쓴다.
+// 전신 원화(art/full-body.png)에서 레이어를 잘라 src/art/*.png 로 쓴다.
 // 사용: python3 -m http.server 4356 --bind 127.0.0.1  (저장소 폴더에서)  →  node tools/cut.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { launch } from './chrome.mjs';

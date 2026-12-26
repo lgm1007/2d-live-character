@@ -1,7 +1,11 @@
-// 그림을 움직이는 규칙. 좌표는 잘라 낸 원화의 화소 자리(가로 440, 세로 524)다.
+// 그림을 움직이는 규칙. 좌표는 전신 원화에서 잘라 낸 그림의 화소 자리(가로 608, 세로 1536)다. 화면에는 상반신만 잡는다.
 // 레이어마다 격자를 깔고, 격자의 점을 아래 규칙으로 옮겨서 그린다. 아무것도 움직이지 않으면 원화 그대로다.
 
-export const ART = { w: 440, h: 524 };
+export const ART = { w: 608, h: 1536 };
+// 움직임의 크기는 두 눈 사이가 110.6 화소인 그림을 기준으로 정해 두었다. 이 그림은 그 0.613배다.
+const S = 0.613;
+// 몸이 기울 때 붙잡는 자리(허리 아래)와 머리카락이 끝나는 높이
+const HIP = 640;
 
 // 아래에서 위로 그리는 순서. step 은 격자 한 칸의 크기(화소).
 export const LAYERS = [
@@ -23,34 +27,29 @@ export const LAYERS = [
 ];
 
 // 얼굴의 기준: 두 눈동자의 가운데, 얼굴의 가로축(왼쪽 눈에서 오른쪽 눈으로)과 세로축(이마에서 턱으로)
-const EYE_L = [156, 245.5];
-const EYE_R = [263.6, 220];
+const EYE_L = [257, 161];
+const EYE_R = [323.5, 148];
 const TILT = Math.atan2(EYE_R[1] - EYE_L[1], EYE_R[0] - EYE_L[0]);
 const EX = [Math.cos(TILT), Math.sin(TILT)];
 const EY = [-Math.sin(TILT), Math.cos(TILT)];
 const MID = [(EYE_L[0] + EYE_R[0]) / 2, (EYE_L[1] + EYE_R[1]) / 2];
-const MOUTH = [224.5, 300.5];
-const NECK = [229, 350]; // 고개를 기울일 때의 중심(턱 밑)
+const MOUTH = [297, 193];
+const NECK = [301, 221]; // 고개를 기울일 때의 중심(턱 밑)
 // 머리를 타원체로 본다. 가운데일수록 앞으로 나와 있어서 고개를 돌릴 때 더 많이 움직인다.
-const SKULL = { c: [MID[0] - EY[0] * 42, MID[1] - EY[1] * 42], a: 125, b: 165 };
+const SKULL = { c: [MID[0] - EY[0] * 42 * S, MID[1] - EY[1] * 42 * S], a: 125 * S, b: 165 * S };
 
 export const HEAD = { eyeL: EYE_L, eyeR: EYE_R, mid: MID, mouth: MOUTH, neck: NECK, tilt: TILT, ex: EX, ey: EY };
-
-// 오른쪽 가슴의 프릴 위에 얹힌 가는 머리카락 가닥(안으로 말린 두 가닥과 프릴 옆으로 내려오는 가닥)의 자리.
-// 옷 위에 얹힌 머리카락이라 몸과 함께 움직이게 한다. 따로 흔들리면 가닥이 프릴의 테두리와 어긋나 끊겨 보인다.
-// 가운데에서 rx, ry 안쪽은 완전히 몸을 따르고, 그 1.9배 거리까지 차츰 풀린다.
-const REST = { c: [350, 428], rx: 36, ry: 24 };
 
 // 얼굴 둘레. 얼굴과 목 바로 옆의 머리카락은 따로 흔들리지 않고 머리와 한 덩어리로 움직인다.
 // 여기서 흔들리면 머리카락이 얼굴의 윤곽선에서 벌어졌다 겹쳤다 해서 턱과 뺨에 선의 자국이 생긴다.
 // 가운데에서 rx, ry 안쪽은 흔들리지 않고, 그 1.5배 거리까지 차츰 풀린다.
-const FACE_AREA = { c: [212, 248], rx: 105, ry: 112 };
+const FACE_AREA = { c: [291.5, 164], rx: 64, ry: 69 };
 
 // 움직임의 크기(화소, 도)
-const YAW = 15;
-const PITCH = 11;
+const YAW = 15 * S;
+const PITCH = 11 * S;
 const ROLL = (6.5 * Math.PI) / 180;
-const SHIFT = 5;
+const SHIFT = 5 * S;
 
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -75,27 +74,25 @@ export function prepare(kind, x, y, out, o) {
   let sway = 0;
   let k = 1;
   if (kind === 'body' || kind === 'bow') {
-    head = 0.32 * (1 - smooth(-12, 30, below)) * (1 - smooth(34, 60, Math.abs((x - NECK[0]) * EX[0] + (y - NECK[1]) * EX[1])));
+    head = 0.32 * (1 - smooth(-12 * S, 30 * S, below)) * (1 - smooth(34 * S, 60 * S, Math.abs((x - NECK[0]) * EX[0] + (y - NECK[1]) * EX[1])));
     k = 0;
   } else if (kind === 'hair' || kind === 'under') {
-    head = 1 - 0.86 * smooth(-10, 170, below);
+    head = 1 - 0.86 * smooth(-10 * S, 170 * S, below);
     // 어깨에 얹힌 머리카락은 고개를 덜 따라간다. 얼굴이 기울어 있어서 왼쪽 어깨는 얼굴의 축으로 재면 턱보다 위가 되는데,
     // 그대로 두면 고개를 기울일 때 어깨 위의 머리카락이 통째로 들린다.
-    head = Math.min(head, 1 - 0.62 * smooth(318, 430, y));
-    sway = Math.max(0, (y - 165) / (ART.h - 165)) ** 1.45;
+    head = Math.min(head, 1 - 0.62 * smooth(205, 275, y));
+    // 머리카락은 허리 아래까지 내려온다. 화면에 보이는 가슴 높이에서 이미 넉넉히 흔들리고, 그 아래로는 조금 더 커지다 멈춘다.
+    sway = Math.min(1.5, Math.max(0, (y - 100) / 300) ** 1.3);
     sway *= smooth(1, 1.5, Math.hypot((x - FACE_AREA.c[0]) / FACE_AREA.rx, (y - FACE_AREA.c[1]) / FACE_AREA.ry));
     k = 1.12;
-    const free = smooth(1, 1.9, Math.hypot((x - REST.c[0]) / REST.rx, (y - REST.c[1]) / REST.ry));
-    head *= free;
-    sway *= free;
   } else if (kind === 'orn') {
-    sway = Math.max(0, (y - 150) / 140) ** 1.3 * 0.42;
+    sway = Math.max(0, (y - 90) / 86) ** 1.3 * 0.42;
     k = 1.12;
   }
   out[o] = depth * k;
   out[o + 1] = head;
   out[o + 2] = sway;
-  out[o + 3] = smooth(150, 290, x);
+  out[o + 3] = smooth(258, 344, x);
 }
 
 // 눈 하나의 변형. 눈동자 가운데를 원점으로, 얼굴의 축을 따라 잰다.
@@ -105,8 +102,8 @@ const LID = { top: -26, lash: 7, bottom: 25, rise: 15 };
 function eye(px, py, c, open, arc, tilt, gx, gy, wide) {
   const dx = px - c[0];
   const dy = py - c[1];
-  let u = dx * EX[0] + dy * EX[1];
-  let v = dx * EY[0] + dy * EY[1];
+  let u = (dx * EX[0] + dy * EX[1]) / S;
+  let v = (dx * EY[0] + dy * EY[1]) / S;
   const au = Math.abs(u);
   if (au > 62) return null;
   const wu = 1;
@@ -126,7 +123,7 @@ function eye(px, py, c, open, arc, tilt, gx, gy, wide) {
   }
   // 눈꺼풀. 화나거나 슬플 때는 윗눈꺼풀이 한쪽으로 기운다.
   const span = LID.bottom - LID.top - LID.lash;
-  const down = Math.min(span, Math.max(0, span * (1 - open) + tilt * (u0 / 38) * 7));
+  const down = Math.min(span, Math.max(0, span * (1 - open) + tilt * (u0 / 38) * 5));
   if (down > 0) {
     let moved = 0;
     if (v0 <= LID.top + LID.lash) moved = down;
@@ -137,37 +134,39 @@ function eye(px, py, c, open, arc, tilt, gx, gy, wide) {
     // 윗눈꺼풀이 내려오는 만큼 아랫눈꺼풀도 조금 올라온다.
     v -= LID.rise * (down / span);
   }
+  u *= S;
+  v *= S;
   return [c[0] + u * EX[0] + v * EY[0], c[1] + u * EX[1] + v * EY[1]];
 }
 
-// 입. 원화의 입은 벌린 모양이다. 다물 때는 위아래로 누르고, 입꼬리는 올리거나 내린다.
+// 입. 원화의 입은 조금 벌린 작은 모양이다. 다물 때는 위아래로 누르고, 벌릴 때는 늘이고, 입꼬리는 올리거나 내린다.
 function mouth(px, py, open, form, wide) {
   const dx = px - MOUTH[0];
   const dy = py - MOUTH[1];
-  const u = dx * EX[0] + dy * EX[1];
-  const v = dx * EY[0] + dy * EY[1];
+  const u = (dx * EX[0] + dy * EX[1]) / S;
+  const v = (dx * EY[0] + dy * EY[1]) / S;
   const au = Math.abs(u);
   const av = Math.abs(v);
-  if (au > 40 || av > 30) return null;
-  const wu = 1 - smooth(22, 36, au);
-  const wv = 1 - smooth(12, 28, av);
-  const inner = 11;
-  const outer = 27;
+  if (au > 28 || av > 20) return null;
+  const wu = 1 - smooth(13, 24, au);
+  const wv = 1 - smooth(8, 18, av);
+  const inner = 5.5;
+  const outer = 17;
   let nv = v;
   if (av <= inner) nv = v * open;
   else if (av <= outer) nv = Math.sign(v) * (inner * open + ((av - inner) * (outer - inner * open)) / (outer - inner));
   nv = v + (nv - v) * wu;
   // 입꼬리
-  nv -= form * 4.5 * (Math.min(au, 24) / 20) ** 2 * wu * wv;
-  nv += form * 1.2 * wu * wv;
+  nv -= form * 3.4 * (Math.min(au, 14) / 11) ** 2 * wu * wv;
+  nv += form * 0.9 * wu * wv;
   const nu = u * (1 + (wide - 1) * wu * wv);
-  return [MOUTH[0] + nu * EX[0] + nv * EY[0], MOUTH[1] + nu * EX[1] + nv * EY[1]];
+  return [MOUTH[0] + (nu * EX[0] + nv * EY[0]) * S, MOUTH[1] + (nu * EX[1] + nv * EY[1]) * S];
 }
 
 // 눈썹: 통째로 위아래로 움직이고 기운다. u 는 눈 가운데에서 잰 가로 자리.
 function brow(px, py, c, lift, tilt) {
-  const u = (px - c[0]) * EX[0] + (py - c[1]) * EX[1];
-  return -lift * 4 + tilt * (u / 34) * 4;
+  const u = ((px - c[0]) * EX[0] + (py - c[1]) * EX[1]) / S;
+  return (-lift * 4 + tilt * (u / 34) * 4) * S;
 }
 
 // 레이어의 불투명도. 눈을 감으면 뜬 눈이 눌리면서 사라지고 감은 눈 그림이 나타난다.
@@ -210,10 +209,10 @@ export function deform(kind, rest, stat, out, p) {
     }
     if (shut) {
       // 감은 눈의 선: 웃을 때는 조금 더 솟고, 그냥 감을 때는 조금 눕는다.
-      const u = (x - shut[0]) * EX[0] + (y - shut[1]) * EX[1];
-      const bend = (2.2 - 4.4 * p.arc) * Math.max(0, 1 - (u / 40) ** 2);
+      const u = ((x - shut[0]) * EX[0] + (y - shut[1]) * EX[1]) / S;
+      const bend = (2.2 - 4.4 * p.arc) * Math.max(0, 1 - (u / 40) ** 2) * S;
       // 눈이 조금 떠 있을 때는 그만큼 위로 올려서, 바뀌는 동안 뜬 눈의 속눈썹과 같은 자리에 있게 한다.
-      const rise = (LID.bottom - LID.top - LID.lash - LID.rise) * Math.min(0.3, kind === 'shutL' ? p.eyeL : p.eyeR);
+      const rise = (LID.bottom - LID.top - LID.lash - LID.rise) * S * Math.min(0.3, kind === 'shutL' ? p.eyeL : p.eyeR);
       x += EY[0] * (bend - rise);
       y += EY[1] * (bend - rise);
     }
@@ -233,8 +232,9 @@ export function deform(kind, rest, stat, out, p) {
     if (sway > 0) {
       const near = p.swayL * (1 - side) + p.swayR * side;
       const far = p.tipL * (1 - side) + p.tipR * side;
-      x += (near * (1 - sway) + far * sway) * sway * 30;
-      y += p.swayY * sway * 9;
+      const far1 = Math.min(1, sway);
+      x += (near * (1 - far1) + far * far1) * sway * 30 * S;
+      y += p.swayY * sway * 9 * S;
     }
 
     // 고개: 앞으로 나온 곳일수록 많이 밀린다(돌리기, 끄덕이기). 그다음 목을 중심으로 기울인다.
@@ -251,11 +251,11 @@ export function deform(kind, rest, stat, out, p) {
       }
     }
 
-    // 몸: 아래쪽을 붙잡은 채 좌우로 기울고, 숨을 쉬면 위쪽이 조금 들린다.
-    const up = 1 - y / ART.h;
-    x += p.bx * 13 * up ** 1.15;
-    y -= p.breath * 2.2 * smooth(0, 0.42, up);
-    y -= p.by;
+    // 몸: 허리 아래를 붙잡은 채 좌우로 기울고, 숨을 쉬면 가슴 위쪽이 조금 들린다. 뛰면 전신이 함께 오른다.
+    const up = Math.max(0, 1 - y / HIP);
+    x += p.bx * 13 * S * up ** 1.15;
+    y -= p.breath * 2.2 * S * smooth(0.34, 0.53, up);
+    y -= p.by * S;
     out[i * 2] = x;
     out[i * 2 + 1] = y;
   }
