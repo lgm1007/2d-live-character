@@ -29,7 +29,7 @@
       const g = strip.getContext('2d');
       const frame = document.createElement('iframe');
       frame.width = w; frame.height = h;
-      frame.src = '../index.html?ui=0&q=3' + (p.get('hide') ? `&hide=${p.get('hide')}` : '') + (p.get('char') ? `&char=${p.get('char')}` : '') + (p.get('zoom') ? `&zoom=${p.get('zoom')}` : '');
+      frame.src = '../index.html?ui=0&q=3' + (p.get('hide') ? `&hide=${p.get('hide')}` : '') + (p.get('char') ? `&char=${p.get('char')}` : '') + (p.get('zoom') ? `&zoom=${p.get('zoom')}` : '') + (p.get('sharp') ? `&sharp=${p.get('sharp')}` : '');
       document.body.append(frame);
       frame.onload = () => {
         const tick = () => {
